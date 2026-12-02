@@ -182,6 +182,9 @@
     background: var(--apron); color: #fff; border: 0; border-radius: 14px; padding: 13px; font-weight: 600;
   }
   .btn.ghost { background: none; color: var(--ink); margin-top: 8px; }
+  .btn:disabled { opacity: .75; cursor: default; }
+  .run-status { margin: 10px 2px 0; font-size: 14px; color: var(--apron); }
+  .run-status:empty { display: none; }
 
   .toast {
     position: fixed; left: 50%; bottom: 96px; transform: translateX(-50%);
@@ -259,6 +262,7 @@ const CONFIG = {
     chat:   "https://darkhong.app.n8n.cloud/webhook/7265c840-e56c-4108-b939-315b71ddb36d/chat", // 網頁客服機器人
     repair: "https://darkhong.app.n8n.cloud/form/9a7cf8df-08a3-4a4c-94ae-a9b887393732",         // 維修預約表單
     sheet:  "",  // 咖啡機客戶保養表（Google 試算表）
+    remind: "https://darkhong.app.n8n.cloud/webhook/care-remind",  // 保養提醒：網頁按鈕立即寄出（n8n Webhook）
     line:   "https://lin.ee/OeyZwJj",  // LINE 官方帳號加好友連結
     orders: "",  // 訂單統一收單（組長負責）
     shift:  "",  // 智慧排班
@@ -271,7 +275,7 @@ const CONFIG = {
     { icon: "🧾", name: "訂單統一收單", desc: "LINE、電話、紙本訂單自動整理成一張表", status: "製作中", link: "orders" },
     { icon: "💬", name: "LINE 客服機器人", desc: "回答保養、保固問題，記下客人留言", status: "已上線", link: "line" },
     { icon: "🔧", name: "維修預約", desc: "客人線上預約，AI 判斷緊急程度後通知你", status: "已上線", link: "repair" },
-    { icon: "📅", name: "保養提醒", desc: "保養到期的客人，每天早上自動寄信提醒", status: "已上線", link: "sheet" },
+    { icon: "📅", name: "保養提醒", desc: "保養到期的客人，每天早上自動寄信提醒", status: "已上線", link: "care" },
     { icon: "👥", name: "智慧排班", desc: "依訂單量排出店員班表、算好薪資", status: "製作中", link: "shift" },
     { icon: "📦", name: "庫存與叫貨", desc: "咖啡豆、牛奶快用完時提醒你叫貨", status: "製作中", link: "stock" },
     { icon: "📣", name: "行銷自動化", desc: "每週自動發布粉專新品貼文", status: "製作中", link: "social" }
@@ -295,13 +299,13 @@ const TICKETS = [
     desc: "機器人答不出來的問題，會記下客人的聯絡方式。",
     items: () => [ { title: "王小明｜0912-345-678", text: "想問店裡有沒有賣蛋糕", hot: true } ],
     action: { label: "開啟客人留言表", link: "sheet" } },
-  { key: "care", count: 2, name: "保養提醒", sub: "今早已寄出",
-    desc: "保養到期的客人，系統今天早上 9 點已自動寄信。",
+  { key: "care", count: 2, name: "保養提醒", sub: "今天到期",
+    desc: "保養到期、還沒提醒的客人。按下按鈕，AI 會寫好提醒信寄出，並在試算表標記「已提醒」。每天早上 9 點也會自動執行。",
     items: () => [
-      { title: "王小明｜家用半自動咖啡機", text: "上次保養 8/30，已寄提醒信" },
-      { title: "李志強｜家用半自動咖啡機", text: "上次保養 8/30，已寄提醒信" }
+      { title: "王小明｜家用半自動咖啡機", text: "上次保養 8/30，今天到期" },
+      { title: "李志強｜家用半自動咖啡機", text: "上次保養 8/30，今天到期" }
     ],
-    action: { label: "開啟客戶保養表", link: "sheet" } }
+    action: { label: "立即寄出提醒", run: "remind" } }
 ];
 
 const SRC = { line: "LINE", phone: "電話", paper: "紙本" };
@@ -364,6 +368,30 @@ function openLink(key) {
   else toast("這個功能的連結還沒設定，請在檔案開頭的 CONFIG 填入網址");
 }
 
+/* 保養提醒：按鈕呼叫 n8n，立即執行一次提醒流程 */
+async function runRemind(btn) {
+  const url = CONFIG.連結.remind;
+  const st = $("#runStatus");
+  if (!url) return toast("寄出提醒的網址還沒設定，請在 CONFIG 填入 remind");
+  btn.disabled = true; btn.textContent = "寄送中…"; st.textContent = "";
+  const done = () => {
+    btn.textContent = "已寄出提醒";
+    st.textContent = "n8n 已開始執行。約 1 分鐘內提醒信會寄到客人信箱，試算表也會標記「已提醒」。";
+  };
+  try {
+    const res = await fetch(url);
+    if (res.ok) return done();
+    btn.disabled = false; btn.textContent = "再試一次";
+    st.textContent = "n8n 沒有回應（代碼 " + res.status + "）。請確認「售後保養提醒」流程已發布（Publish）。";
+  } catch (err) {
+    try { await fetch(url, { mode: "no-cors" }); done(); }
+    catch (err2) {
+      btn.disabled = false; btn.textContent = "再試一次";
+      st.textContent = "連不到 n8n，請檢查網路，或確認流程已發布（Publish）。";
+    }
+  }
+}
+
 let lastFocus;
 function openSheet(t) {
   lastFocus = document.activeElement;
@@ -375,7 +403,9 @@ function openSheet(t) {
   const a = t.action;
   $("#sheetActions").innerHTML = a.href
     ? `<a class="btn" href="${a.href}" data-close>${esc(a.label)}</a>`
-    : `<button class="btn" type="button" data-link="${a.link}">${esc(a.label)}</button>`;
+    : a.run
+      ? `<button class="btn" type="button" data-run="${a.run}">${esc(a.label)}</button><p class="run-status" id="runStatus" role="status" aria-live="polite"></p>`
+      : `<button class="btn" type="button" data-link="${a.link}">${esc(a.label)}</button>`;
   document.body.classList.add("open");
   $("#sheet").focus();
 }
@@ -387,7 +417,10 @@ function closeSheet() {
 document.addEventListener("click", e => {
   const ticket = e.target.closest(".ticket");
   if (ticket) return openSheet(TICKETS.find(t => t.key === ticket.dataset.key));
+  const runner = e.target.closest("[data-run]");
+  if (runner) return runRemind(runner);
   const linker = e.target.closest("[data-link]");
+  if (linker && linker.dataset.link === "care") return openSheet(TICKETS.find(t => t.key === "care"));
   if (linker) { e.preventDefault(); return openLink(linker.dataset.link); }
   if (e.target.closest("[data-close]")) closeSheet();
 });
