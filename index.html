@@ -1,0 +1,405 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>烘貓咖啡｜店長 AI 助理</title>
+<style>
+  /* ===== 色彩與字體（想換顏色改這裡就好）===== */
+  :root {
+    --foam:   #EEF0EA;  /* 奶泡：背景 */
+    --ink:    #2B1A12;  /* 濃縮：主要文字 */
+    --muted:  #6E6258;  /* 次要文字 */
+    --apron:  #2F6B5E;  /* 圍裙綠：主色、已上線 */
+    --kraft:  #C8A570;  /* 牛皮紙：票軌、製作中 */
+    --paper:  #FFFFFF;  /* 點單紙 */
+    --urgent: #B8432F;  /* 急件紅 */
+    --line:   #DCD8CF;
+    --serif: "Noto Serif TC", "Songti TC", "PMingLiU", "MingLiU", serif;
+    --sans:  "PingFang TC", "Noto Sans TC", "Microsoft JhengHei", system-ui, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  body {
+    margin: 0;
+    font-family: var(--sans);
+    font-size: 16px;
+    line-height: 1.6;
+    color: var(--ink);
+    background: #D9DDD3;
+  }
+  button { font: inherit; color: inherit; }
+  a { color: inherit; }
+  :focus-visible { outline: 3px solid var(--apron); outline-offset: 2px; border-radius: 6px; }
+
+  /* 手機寬度的 App 外框；在電腦上置中顯示 */
+  .app {
+    max-width: 440px;
+    min-height: 100vh;
+    margin: 0 auto;
+    background: var(--foam);
+    padding-bottom: 96px;
+    position: relative;
+  }
+  @media (min-width: 600px) {
+    body { padding: 32px 0; }
+    .app { min-height: auto; border-radius: 28px; box-shadow: 0 30px 60px -30px rgba(43,26,18,.45); overflow: hidden; }
+  }
+
+  /* ===== 頂部 ===== */
+  .top { padding: 28px 22px 8px; display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+  .shop { font-family: var(--serif); font-size: 30px; font-weight: 700; line-height: 1.15; letter-spacing: .04em; margin: 0; }
+  .greet { margin: 6px 0 0; color: var(--muted); font-size: 15px; }
+  .cat {
+    width: 48px; height: 48px; flex: none; border-radius: 50%;
+    background: var(--ink); display: grid; place-items: center;
+  }
+
+  /* ===== 主視覺：點單票軌 ===== */
+  .rail-wrap { padding: 18px 0 6px; }
+  .rail-title { font-family: var(--serif); font-size: 19px; font-weight: 700; margin: 0 22px 4px; }
+  .rail-hint { margin: 0 22px 14px; color: var(--muted); font-size: 14px; }
+  .rail {
+    position: relative;
+    display: flex; gap: 14px;
+    overflow-x: auto;
+    padding: 18px 22px 26px;
+    scroll-snap-type: x mandatory;
+    scroll-padding-inline: 22px;
+    scrollbar-width: none;
+    /* 不鏽鋼票軌：跟著內容一起捲動 */
+    background: linear-gradient(#E9E6DF, #A9A49A 55%, #8D887F) 0 8px / 100% 12px no-repeat local;
+  }
+  .rail::-webkit-scrollbar { display: none; }
+  .ticket {
+    position: relative; flex: none;
+    width: 132px; padding: 20px 14px 14px;
+    background: var(--paper);
+    border: 0; text-align: left; cursor: pointer;
+    scroll-snap-align: start;
+    box-shadow: 0 10px 18px -12px rgba(43,26,18,.55);
+    transform-origin: top center;
+    transform: rotate(var(--tilt, 0deg));
+    transition: transform .2s ease;
+  }
+  .ticket:hover { transform: rotate(0deg) translateY(2px); }
+  .ticket::before { /* 夾子 */
+    content: ""; position: absolute; top: -12px; left: 50%; width: 26px; height: 16px; margin-left: -13px;
+    background: var(--kraft); border-radius: 3px 3px 6px 6px;
+  }
+  .ticket::after { /* 撕線 */
+    content: ""; position: absolute; left: 0; right: 0; bottom: -6px; height: 6px;
+    background: radial-gradient(circle at 5px 0, var(--paper) 4px, transparent 4.5px) 0 0 / 10px 6px repeat-x;
+  }
+  .ticket .count { font-family: var(--serif); font-size: 46px; font-weight: 700; line-height: 1; display: block; }
+  .ticket .name { display: block; font-size: 15px; font-weight: 600; margin-top: 8px; }
+  .ticket .sub { display: block; font-size: 13px; color: var(--muted); margin-top: 2px; }
+  .stamp {
+    position: absolute; top: 14px; right: 10px;
+    width: 36px; height: 36px; border-radius: 50%;
+    border: 2px solid var(--urgent); color: var(--urgent);
+    font-family: var(--serif); font-weight: 700; font-size: 17px;
+    display: grid; place-items: center; transform: rotate(-14deg);
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .ticket { animation: drop .55s cubic-bezier(.3,1.5,.5,1) both; animation-delay: calc(var(--i) * 90ms + 150ms); }
+    @keyframes drop { from { transform: translateY(-36px) rotate(0deg); opacity: 0; } to { transform: rotate(var(--tilt, 0deg)); opacity: 1; } }
+  }
+
+  /* ===== 區塊 ===== */
+  section { padding: 22px 22px 6px; }
+  h2 { font-family: var(--serif); font-size: 21px; font-weight: 700; margin: 0 0 12px; }
+
+  /* AI 助理清單 */
+  .tools { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--line); }
+  .tools li { border-bottom: 1px solid var(--line); }
+  .tool {
+    width: 100%; background: none; border: 0; cursor: pointer; text-align: left;
+    display: grid; grid-template-columns: 40px 1fr auto; gap: 12px; align-items: center;
+    padding: 14px 2px;
+  }
+  .tool .ico { width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center; background: var(--paper); font-size: 20px; }
+  .tool strong { display: block; font-size: 16px; }
+  .tool small { display: block; color: var(--muted); font-size: 13.5px; line-height: 1.45; }
+  .chip { font-size: 12.5px; padding: 3px 10px; border-radius: 999px; white-space: nowrap; font-weight: 600; }
+  .chip.live { background: var(--apron); color: #fff; }
+  .chip.wip  { background: var(--kraft); color: var(--ink); }
+  .chip.plan { border: 1.5px solid var(--muted); color: var(--muted); }
+
+  /* 今日訂單 */
+  .orders { list-style: none; margin: 0; padding: 0; }
+  .order {
+    display: grid; grid-template-columns: 52px 1fr auto; gap: 10px; align-items: start;
+    padding: 12px 0; border-bottom: 1px dashed var(--line);
+  }
+  .order time { font-family: var(--serif); font-weight: 700; font-size: 16px; padding-top: 1px; }
+  .order .who { font-weight: 600; }
+  .order .what { color: var(--muted); font-size: 14px; }
+  .src { font-size: 12px; padding: 1px 8px; border-radius: 6px; margin-left: 6px; vertical-align: 1px; font-weight: 600; }
+  .src.line  { background: #DCEFE3; color: #1E6B3C; }
+  .src.phone { background: #F3E3CC; color: #7A4B12; }
+  .src.paper { background: #E6E2DA; color: #4F463F; }
+  .state { font-size: 13px; font-weight: 600; padding-top: 2px; }
+  .state.todo { color: var(--urgent); }
+  .state.ok   { color: var(--apron); }
+
+  .demo-note { margin: 22px; font-size: 13px; color: var(--muted); }
+
+  /* 底部導覽 */
+  .tabbar {
+    position: fixed; bottom: 0; left: 50%; transform: translateX(-50%);
+    width: 100%; max-width: 440px;
+    display: grid; grid-template-columns: repeat(4, 1fr);
+    background: var(--ink); color: #EDE6DC;
+    padding: 8px 6px calc(8px + env(safe-area-inset-bottom));
+  }
+  @media (min-width: 600px) { .tabbar { position: sticky; transform: none; left: auto; } .app { padding-bottom: 0; } }
+  .tabbar a { text-decoration: none; text-align: center; font-size: 12.5px; padding: 4px 0; border-radius: 10px; }
+  .tabbar a span { display: block; font-size: 20px; line-height: 1.3; }
+  .tabbar a[aria-current="page"] { color: var(--kraft); }
+
+  /* 點開票卡的底部面板 */
+  .sheet-bg { position: fixed; inset: 0; background: rgba(43,26,18,.4); opacity: 0; pointer-events: none; transition: opacity .2s; z-index: 10; }
+  .sheet {
+    position: fixed; left: 50%; bottom: 0; width: 100%; max-width: 440px;
+    transform: translate(-50%, 105%); transition: transform .28s cubic-bezier(.2,.8,.3,1);
+    background: var(--paper); border-radius: 22px 22px 0 0; padding: 10px 22px 28px; z-index: 11;
+    max-height: 78vh; overflow-y: auto;
+  }
+  .open .sheet-bg { opacity: 1; pointer-events: auto; }
+  .open .sheet { transform: translate(-50%, 0); }
+  @media (prefers-reduced-motion: reduce) { .sheet, .sheet-bg { transition: none; } }
+  .grip { width: 42px; height: 5px; border-radius: 3px; background: var(--line); margin: 0 auto 14px; }
+  .sheet h3 { font-family: var(--serif); font-size: 21px; margin: 0 0 4px; }
+  .sheet .desc { color: var(--muted); font-size: 14px; margin: 0 0 12px; }
+  .sheet ul { list-style: none; margin: 0 0 16px; padding: 0; }
+  .sheet li { padding: 11px 0; border-bottom: 1px solid var(--line); }
+  .sheet li b { display: block; }
+  .sheet li span { color: var(--muted); font-size: 14px; }
+  .sheet li .hot { color: var(--urgent); font-weight: 600; }
+  .btn {
+    display: block; width: 100%; text-align: center; text-decoration: none; cursor: pointer;
+    background: var(--apron); color: #fff; border: 0; border-radius: 14px; padding: 13px; font-weight: 600;
+  }
+  .btn.ghost { background: none; color: var(--ink); margin-top: 8px; }
+
+  .toast {
+    position: fixed; left: 50%; bottom: 96px; transform: translateX(-50%);
+    background: var(--ink); color: #fff; padding: 10px 16px; border-radius: 12px; font-size: 14px;
+    max-width: 360px; width: calc(100% - 44px); opacity: 0; pointer-events: none; transition: opacity .2s; z-index: 20;
+  }
+  .toast.show { opacity: 1; }
+</style>
+</head>
+<body>
+<div class="app" id="app">
+
+  <header class="top" id="home">
+    <div>
+      <h1 class="shop" id="shopName">烘貓咖啡</h1>
+      <p class="greet" id="greet">店長早安</p>
+    </div>
+    <div class="cat" aria-hidden="true">
+      <!-- 烘貓：一隻坐在咖啡豆上的貓 -->
+      <svg width="30" height="30" viewBox="0 0 32 32" fill="none">
+        <path d="M8 13 6 5l6 4h8l6-4-2 8c1.3 1.6 2 3.6 2 5.8C26 24.4 21.5 28 16 28S6 24.4 6 18.8c0-2.2.7-4.2 2-5.8Z" fill="#C8A570"/>
+        <circle cx="12.5" cy="17" r="1.4" fill="#2B1A12"/><circle cx="19.5" cy="17" r="1.4" fill="#2B1A12"/>
+        <path d="M14.5 21c.9.8 2.1.8 3 0" stroke="#2B1A12" stroke-width="1.3" stroke-linecap="round"/>
+      </svg>
+    </div>
+  </header>
+
+  <!-- 主視覺：今天要處理的事，像點單一樣夾在票軌上 -->
+  <div class="rail-wrap" aria-labelledby="railTitle">
+    <h2 class="rail-title" id="railTitle">今天要處理的事</h2>
+    <p class="rail-hint">點一張單子看細節，左右滑動看更多</p>
+    <div class="rail" id="rail"></div>
+  </div>
+
+  <section id="tools" aria-labelledby="toolsTitle">
+    <h2 id="toolsTitle">你的 AI 助理</h2>
+    <ul class="tools" id="toolList"></ul>
+  </section>
+
+  <section id="orders" aria-labelledby="ordersTitle">
+    <h2 id="ordersTitle">今日訂單</h2>
+    <ul class="orders" id="orderList"></ul>
+  </section>
+
+  <p class="demo-note">畫面上的訂單、留言與預約是示範資料，正式版會從 Google 試算表讀取。</p>
+
+  <nav class="tabbar" aria-label="主要選單">
+    <a href="#home" aria-current="page"><span aria-hidden="true">☕</span>首頁</a>
+    <a href="#orders"><span aria-hidden="true">🧾</span>訂單</a>
+    <a href="#" data-link="chat"><span aria-hidden="true">💬</span>客服</a>
+    <a href="#tools"><span aria-hidden="true">🛠️</span>助理</a>
+  </nav>
+</div>
+
+<div class="sheet-bg" id="sheetBg"></div>
+<div class="sheet" id="sheet" role="dialog" aria-modal="true" aria-labelledby="sheetTitle" tabindex="-1">
+  <div class="grip" aria-hidden="true"></div>
+  <h3 id="sheetTitle"></h3>
+  <p class="desc" id="sheetDesc"></p>
+  <ul id="sheetList"></ul>
+  <div id="sheetActions"></div>
+  <button class="btn ghost" id="sheetClose" type="button">關閉</button>
+</div>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script>
+/* =====================================================
+   組員設定區：只要改這裡，不用動下面的程式
+   ===================================================== */
+const CONFIG = {
+  店名: "烘貓咖啡",
+
+  // 各功能的連結（換 n8n 帳號後網址會變，記得回來更新）
+  連結: {
+    chat:   "https://darkhong.app.n8n.cloud/webhook/7265c840-e56c-4108-b939-315b71ddb36d/chat", // 網頁客服機器人
+    repair: "https://darkhong.app.n8n.cloud/form/9a7cf8df-08a3-4a4c-94ae-a9b887393732",         // 維修預約表單
+    sheet:  "",  // 咖啡機客戶保養表（Google 試算表）
+    line:   "",  // LINE 官方帳號加好友連結
+    orders: "",  // 訂單統一收單（組長負責）
+    shift:  "",  // 智慧排班
+    stock:  "",  // 庫存與叫貨
+    social: ""   // 行銷自動化（FB 粉專）
+  },
+
+  // 功能清單：狀態可填 "已上線"、"製作中"、"規劃中"
+  功能: [
+    { icon: "🧾", name: "訂單統一收單", desc: "LINE、電話、紙本訂單自動整理成一張表", status: "製作中", link: "orders" },
+    { icon: "💬", name: "LINE 客服機器人", desc: "回答保養、保固問題，記下客人留言", status: "已上線", link: "line" },
+    { icon: "🔧", name: "維修預約", desc: "客人線上預約，AI 判斷緊急程度後通知你", status: "已上線", link: "repair" },
+    { icon: "📅", name: "保養提醒", desc: "保養到期的客人，每天早上自動寄信提醒", status: "已上線", link: "sheet" },
+    { icon: "👥", name: "智慧排班", desc: "依訂單量排出店員班表、算好薪資", status: "製作中", link: "shift" },
+    { icon: "📦", name: "庫存與叫貨", desc: "咖啡豆、牛奶快用完時提醒你叫貨", status: "製作中", link: "stock" },
+    { icon: "📣", name: "行銷自動化", desc: "每週自動發布粉專新品貼文", status: "製作中", link: "social" }
+  ]
+};
+
+/* ===== 示範資料（正式版改成從試算表讀取）===== */
+const TICKETS = [
+  { key: "orders", count: 4, name: "新訂單", sub: "1 張待確認",
+    desc: "來自 LINE、電話和紙本的訂單，已經整理在一起。",
+    items: () => ORDERS.map(o => ({ title: `${o.time}｜${o.who}`, text: `${o.what}（${SRC[o.src]}）`, hot: o.state === "待確認" })),
+    action: { label: "看全部訂單", href: "#orders" } },
+  { key: "repair", count: 2, name: "維修預約", sub: "有 1 件急件", urgent: true,
+    desc: "AI 已依客人描述判斷緊急程度。",
+    items: () => [
+      { title: "張先生｜故障維修", text: "按下開關完全沒反應，還有燒焦味", hot: true, tag: "緊急程度：高" },
+      { title: "陳小姐｜定期保養", text: "想做半年保養，希望週六上午", tag: "緊急程度：低" }
+    ],
+    action: { label: "開啟維修預約表單", link: "repair" } },
+  { key: "msg", count: 1, name: "客人留言", sub: "等你回電",
+    desc: "機器人答不出來的問題，會記下客人的聯絡方式。",
+    items: () => [ { title: "王小明｜0912-345-678", text: "想問店裡有沒有賣蛋糕", hot: true } ],
+    action: { label: "開啟客人留言表", link: "sheet" } },
+  { key: "care", count: 2, name: "保養提醒", sub: "今早已寄出",
+    desc: "保養到期的客人，系統今天早上 9 點已自動寄信。",
+    items: () => [
+      { title: "王小明｜家用半自動咖啡機", text: "上次保養 8/30，已寄提醒信" },
+      { title: "李志強｜家用半自動咖啡機", text: "上次保養 8/30，已寄提醒信" }
+    ],
+    action: { label: "開啟客戶保養表", link: "sheet" } }
+];
+
+const SRC = { line: "LINE", phone: "電話", paper: "紙本" };
+const ORDERS = [
+  { time: "09:12", src: "line",  who: "王小姐", what: "家用半自動咖啡機 ×1，下午 2 點自取", state: "待確認" },
+  { time: "10:05", src: "phone", who: "陳先生", what: "膠囊咖啡機 ×2，宅配", state: "已確認" },
+  { time: "10:40", src: "paper", who: "林太太", what: "濾心 ×3、除垢劑 ×1", state: "已確認" },
+  { time: "11:18", src: "line",  who: "張小姐", what: "手沖咖啡組 ×1，送禮包裝", state: "已確認" }
+];
+
+/* ===== 畫面 ===== */
+const $ = s => document.querySelector(s);
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+
+document.title = `${CONFIG.店名}｜店長 AI 助理`;
+$("#shopName").textContent = CONFIG.店名;
+
+(function greet() {
+  const d = new Date(), h = d.getHours();
+  const hello = h < 11 ? "店長早安" : h < 18 ? "店長午安" : "店長晚安";
+  const week = "日一二三四五六"[d.getDay()];
+  $("#greet").textContent = `${hello}，今天是 ${d.getMonth() + 1} 月 ${d.getDate()} 日（${week}）`;
+})();
+
+const tilts = ["-2deg", "1.5deg", "-1deg", "2deg"];
+$("#rail").innerHTML = TICKETS.map((t, i) => `
+  <button class="ticket" type="button" data-key="${t.key}" style="--i:${i};--tilt:${tilts[i % 4]}"
+    aria-label="${esc(t.name)} ${t.count} 件，${esc(t.sub)}">
+    ${t.urgent ? '<span class="stamp" aria-hidden="true">急</span>' : ""}
+    <span class="count">${t.count}</span>
+    <span class="name">${esc(t.name)}</span>
+    <span class="sub">${esc(t.sub)}</span>
+  </button>`).join("");
+
+const chipClass = { "已上線": "live", "製作中": "wip", "規劃中": "plan" };
+$("#toolList").innerHTML = CONFIG.功能.map(f => `
+  <li><button class="tool" type="button" data-link="${f.link}">
+    <span class="ico" aria-hidden="true">${f.icon}</span>
+    <span><strong>${esc(f.name)}</strong><small>${esc(f.desc)}</small></span>
+    <span class="chip ${chipClass[f.status] || "plan"}">${esc(f.status)}</span>
+  </button></li>`).join("");
+
+$("#orderList").innerHTML = ORDERS.map(o => `
+  <li class="order">
+    <time>${o.time}</time>
+    <div><span class="who">${esc(o.who)}</span><span class="src ${o.src}">${SRC[o.src]}</span>
+      <div class="what">${esc(o.what)}</div></div>
+    <span class="state ${o.state === "待確認" ? "todo" : "ok"}">${o.state}</span>
+  </li>`).join("");
+
+/* ===== 互動 ===== */
+let toastTimer;
+function toast(msg) {
+  const el = $("#toast"); el.textContent = msg; el.classList.add("show");
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => el.classList.remove("show"), 2600);
+}
+function openLink(key) {
+  const url = CONFIG.連結[key];
+  if (url) window.open(url, "_blank", "noopener");
+  else toast("這個功能的連結還沒設定，請在檔案開頭的 CONFIG 填入網址");
+}
+
+let lastFocus;
+function openSheet(t) {
+  lastFocus = document.activeElement;
+  $("#sheetTitle").textContent = `${t.name}（${t.count}）`;
+  $("#sheetDesc").textContent = t.desc;
+  $("#sheetList").innerHTML = t.items().map(it => `
+    <li><b>${esc(it.title)}</b><span class="${it.hot ? "hot" : ""}">${esc(it.text)}</span>
+    ${it.tag ? `<br><span class="${it.hot ? "hot" : ""}">${esc(it.tag)}</span>` : ""}</li>`).join("");
+  const a = t.action;
+  $("#sheetActions").innerHTML = a.href
+    ? `<a class="btn" href="${a.href}" data-close>${esc(a.label)}</a>`
+    : `<button class="btn" type="button" data-link="${a.link}">${esc(a.label)}</button>`;
+  document.body.classList.add("open");
+  $("#sheet").focus();
+}
+function closeSheet() {
+  document.body.classList.remove("open");
+  if (lastFocus) lastFocus.focus();
+}
+
+document.addEventListener("click", e => {
+  const ticket = e.target.closest(".ticket");
+  if (ticket) return openSheet(TICKETS.find(t => t.key === ticket.dataset.key));
+  const linker = e.target.closest("[data-link]");
+  if (linker) { e.preventDefault(); return openLink(linker.dataset.link); }
+  if (e.target.closest("[data-close]")) closeSheet();
+});
+$("#sheetBg").addEventListener("click", closeSheet);
+$("#sheetClose").addEventListener("click", closeSheet);
+document.addEventListener("keydown", e => { if (e.key === "Escape") closeSheet(); });
+
+/* 底部導覽：目前所在區塊亮起來 */
+const tabs = [...document.querySelectorAll(".tabbar a[href^='#']")].filter(a => a.getAttribute("href").length > 1);
+tabs.forEach(a => a.addEventListener("click", () => {
+  tabs.forEach(x => x.removeAttribute("aria-current")); a.setAttribute("aria-current", "page");
+}));
+</script>
+</body>
+</html>
