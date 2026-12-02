@@ -186,6 +186,67 @@
   .run-status { margin: 10px 2px 0; font-size: 14px; color: var(--apron); }
   .run-status:empty { display: none; }
 
+  /* 票軌：電腦可用滑鼠拖曳 */
+  .rail.dragging { cursor: grabbing; scroll-snap-type: none; }
+  .rail.dragging .ticket { pointer-events: none; }
+  .side-brand { display: none; }
+
+  /* ===== 電腦版（螢幕寬度 960px 以上）===== */
+  @media (min-width: 960px) {
+    body { padding: 0; background: var(--foam); }
+    .app {
+      max-width: none; min-height: 100vh; margin: 0;
+      border-radius: 0; box-shadow: none; overflow: visible;
+      padding: 0 56px 40px 296px;
+      display: grid;
+      grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+      grid-template-areas: "top top" "rail rail" "tools orders" "note note";
+      column-gap: 56px; align-content: start;
+    }
+    .top { grid-area: top; padding: 44px 0 4px; max-width: 1200px; }
+    .shop { font-size: 40px; }
+    .greet { font-size: 17px; }
+    .cat { display: none; }
+    .rail-wrap { grid-area: rail; padding-top: 22px; }
+    .rail-title, .rail-hint { margin-left: 0; margin-right: 0; }
+    .rail { padding: 18px 4px 30px; overflow: visible; scroll-snap-type: none; }
+    .ticket { flex: 1 1 0; width: auto; min-width: 0; max-width: 260px; padding: 24px 20px 18px; }
+    .ticket .count { font-size: 60px; }
+    .ticket .name { font-size: 17px; }
+    #tools { grid-area: tools; padding: 26px 0 0; }
+    #orders { grid-area: orders; padding: 26px 0 0; }
+    .demo-note { grid-area: note; margin: 32px 0 0; }
+    h2 { font-size: 23px; }
+
+    /* 底部導覽 → 左側欄 */
+    .tabbar {
+      position: fixed; top: 0; bottom: 0; left: 0; transform: none;
+      width: 240px; max-width: none;
+      display: flex; flex-direction: column; gap: 4px;
+      padding: 36px 18px;
+    }
+    .tabbar a { display: flex; align-items: center; gap: 12px; text-align: left; font-size: 16px; padding: 11px 14px; }
+    .tabbar a span { display: inline; font-size: 19px; }
+    .tabbar a:hover { background: rgba(255,255,255,.07); }
+    .tabbar a[aria-current="page"] { background: rgba(200,165,112,.16); }
+    .side-brand {
+      display: block; font-family: var(--serif); font-size: 24px; font-weight: 700;
+      color: #fff; padding: 0 14px 28px; letter-spacing: .04em;
+    }
+    .side-brand small { display: block; font-family: var(--sans); font-size: 13px; font-weight: 400; color: #BFB3A6; letter-spacing: 0; margin-top: 4px; }
+
+    /* 細節面板 → 右側抽屜 */
+    .sheet {
+      left: auto; right: 0; top: 0; bottom: 0;
+      width: 440px; max-width: 92vw; max-height: none;
+      border-radius: 22px 0 0 22px; padding: 36px 32px;
+      transform: translateX(105%);
+    }
+    .open .sheet { transform: translateX(0); }
+    .grip { display: none; }
+    .toast { bottom: 32px; left: calc(50% + 120px); }
+  }
+
   .toast {
     position: fixed; left: 50%; bottom: 96px; transform: translateX(-50%);
     background: var(--ink); color: #fff; padding: 10px 16px; border-radius: 12px; font-size: 14px;
@@ -215,7 +276,7 @@
   <!-- 主視覺：今天要處理的事，像點單一樣夾在票軌上 -->
   <div class="rail-wrap" aria-labelledby="railTitle">
     <h2 class="rail-title" id="railTitle">今天要處理的事</h2>
-    <p class="rail-hint">點一張單子看細節，左右滑動看更多</p>
+    <p class="rail-hint" id="railHint">點一張單子看細節，左右滑動看更多</p>
     <div class="rail" id="rail"></div>
   </div>
 
@@ -232,6 +293,7 @@
   <p class="demo-note">畫面上的訂單、留言與預約是示範資料，正式版會從 Google 試算表讀取。</p>
 
   <nav class="tabbar" aria-label="主要選單">
+    <div class="side-brand" aria-hidden="true">店長 AI 助理<small>每天打開先看這裡</small></div>
     <a href="#home" aria-current="page"><span aria-hidden="true">☕</span>首頁</a>
     <a href="#orders"><span aria-hidden="true">🧾</span>訂單</a>
     <a href="#" data-link="chat"><span aria-hidden="true">💬</span>客服</a>
@@ -261,7 +323,8 @@ const CONFIG = {
   連結: {
     chat:   "https://darkhong.app.n8n.cloud/webhook/7265c840-e56c-4108-b939-315b71ddb36d/chat", // 網頁客服機器人
     repair: "https://darkhong.app.n8n.cloud/form/9a7cf8df-08a3-4a4c-94ae-a9b887393732",         // 維修預約表單
-    sheet:  "",  // 咖啡機客戶保養表（Google 試算表）
+    sheet:  "https://docs.google.com/spreadsheets/d/18gaYdoF2vuZNhqaP-7Akj0XprN0_s3qHaAbiynmHKNI/edit?gid=0#gid=0",  // 咖啡機客戶保養表（Google 試算表：客戶狀態）
+    messages: "https://docs.google.com/spreadsheets/d/18gaYdoF2vuZNhqaP-7Akj0XprN0_s3qHaAbiynmHKNI/edit?gid=765788114#gid=765788114",  // 客人留言（同一份試算表的「客人留言」分頁）
     remind: "https://darkhong.app.n8n.cloud/webhook/care-remind",  // 保養提醒：網頁按鈕立即寄出（n8n Webhook）
     line:   "https://lin.ee/OeyZwJj",  // LINE 官方帳號加好友連結
     orders: "",  // 訂單統一收單（組長負責）
@@ -298,7 +361,7 @@ const TICKETS = [
   { key: "msg", count: 1, name: "客人留言", sub: "等你回電",
     desc: "機器人答不出來的問題，會記下客人的聯絡方式。",
     items: () => [ { title: "王小明｜0912-345-678", text: "想問店裡有沒有賣蛋糕", hot: true } ],
-    action: { label: "開啟客人留言表", link: "sheet" } },
+    action: { label: "開啟客人留言表", link: "messages" } },
   { key: "care", count: 2, name: "保養提醒", sub: "今天到期",
     desc: "保養到期、還沒提醒的客人。按下按鈕，AI 會寫好提醒信寄出，並在試算表標記「已提醒」。每天早上 9 點也會自動執行。",
     items: () => [
@@ -330,6 +393,7 @@ $("#shopName").textContent = CONFIG.店名;
   $("#greet").textContent = `${hello}，今天是 ${d.getMonth() + 1} 月 ${d.getDate()} 日（${week}）`;
 })();
 
+if (window.matchMedia("(min-width: 960px)").matches) $("#railHint").textContent = "點一張單子看細節";
 const tilts = ["-2deg", "1.5deg", "-1deg", "2deg"];
 $("#rail").innerHTML = TICKETS.map((t, i) => `
   <button class="ticket" type="button" data-key="${t.key}" style="--i:${i};--tilt:${tilts[i % 4]}"
@@ -404,7 +468,7 @@ function openSheet(t) {
   $("#sheetActions").innerHTML = a.href
     ? `<a class="btn" href="${a.href}" data-close>${esc(a.label)}</a>`
     : a.run
-      ? `<button class="btn" type="button" data-run="${a.run}">${esc(a.label)}</button><p class="run-status" id="runStatus" role="status" aria-live="polite"></p>`
+      ? `<button class="btn" type="button" data-run="${a.run}">${esc(a.label)}</button><p class="run-status" id="runStatus" role="status" aria-live="polite"></p><button class="btn ghost" type="button" data-link="sheet">開啟客戶保養表，看提醒狀態</button>`
       : `<button class="btn" type="button" data-link="${a.link}">${esc(a.label)}</button>`;
   document.body.classList.add("open");
   $("#sheet").focus();
@@ -427,6 +491,32 @@ document.addEventListener("click", e => {
 $("#sheetBg").addEventListener("click", closeSheet);
 $("#sheetClose").addEventListener("click", closeSheet);
 document.addEventListener("keydown", e => { if (e.key === "Escape") closeSheet(); });
+
+/* 票軌：滑鼠滾輪左右捲、按住拖曳（手機本來就能用手指滑） */
+(function railMouse() {
+  const rail = $("#rail");
+  rail.addEventListener("wheel", e => {
+    if (rail.scrollWidth <= rail.clientWidth || Math.abs(e.deltaX) > Math.abs(e.deltaY)) return;
+    const atStart = rail.scrollLeft <= 0, atEnd = rail.scrollLeft + rail.clientWidth >= rail.scrollWidth - 1;
+    if ((e.deltaY < 0 && atStart) || (e.deltaY > 0 && atEnd)) return;
+    e.preventDefault(); rail.scrollLeft += e.deltaY;
+  }, { passive: false });
+  let startX = 0, startLeft = 0, down = false, moved = false;
+  rail.addEventListener("pointerdown", e => {
+    if (e.pointerType !== "mouse" || rail.scrollWidth <= rail.clientWidth) return;
+    down = true; moved = false; startX = e.clientX; startLeft = rail.scrollLeft;
+  });
+  window.addEventListener("pointermove", e => {
+    if (!down) return;
+    const dx = e.clientX - startX;
+    if (!moved && Math.abs(dx) > 5) { moved = true; rail.classList.add("dragging"); }
+    if (moved) rail.scrollLeft = startLeft - dx;
+  });
+  window.addEventListener("pointerup", () => {
+    if (!down) return; down = false;
+    if (moved) setTimeout(() => rail.classList.remove("dragging"), 0);
+  });
+})();
 
 /* 底部導覽：目前所在區塊亮起來 */
 const tabs = [...document.querySelectorAll(".tabbar a[href^='#']")].filter(a => a.getAttribute("href").length > 1);
