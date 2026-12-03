@@ -185,6 +185,7 @@
   .btn:disabled { opacity: .75; cursor: default; }
   .run-status { margin: 10px 2px 0; font-size: 14px; color: var(--apron); }
   .run-status:empty { display: none; }
+  .auth-input { display: block; width: 100%; padding: 10px; margin: 4px 0 12px; border: 1px solid var(--line); border-radius: 8px; font: inherit; }
 
   /* 票軌：電腦可用滑鼠拖曳 */
   .rail.dragging { cursor: grabbing; scroll-snap-type: none; }
@@ -275,7 +276,7 @@
 
   <!-- 主視覺：今天要處理的事，像點單一樣夾在票軌上 -->
   <div class="rail-wrap" aria-labelledby="railTitle">
-    <h2 class="rail-title" id="railTitle">今天要處理的事</h2>
+    <h2 class="rail-title" id="railTitle">今天要處理的事（示範）</h2>
     <p class="rail-hint" id="railHint">點一張單子看細節，左右滑動看更多</p>
     <div class="rail" id="rail"></div>
   </div>
@@ -286,11 +287,12 @@
   </section>
 
   <section id="orders" aria-labelledby="ordersTitle">
-    <h2 id="ordersTitle">今日訂單</h2>
+    <h2 id="ordersTitle">今日訂單（示範）</h2>
     <ul class="orders" id="orderList"></ul>
+    <button class="btn ghost" type="button" data-link="orders">開啟實際訂單管理 →</button>
   </section>
 
-  <p class="demo-note">畫面上的訂單、留言與預約是示範資料，正式版會從 Google 試算表讀取。</p>
+  <p class="demo-note">首頁票卡、訂單、留言與預約皆為示範資料，尚未即時同步。各功能入口可開啟實際系統；保養提醒與維修預約使用 Supabase。</p>
 
   <nav class="tabbar" aria-label="主要選單">
     <div class="side-brand" aria-hidden="true">店長 AI 助理<small>每天打開先看這裡</small></div>
@@ -330,14 +332,16 @@ const CONFIG = {
     orders: "https://lcwuhsien.github.io/hongmao-coffee-test/?view=staff",  // 訂單統一收單
     shift:  "https://docs.google.com/spreadsheets/d/1GmIylCvMqbLsp6ldbjuCFIVE8JpmeZChZ9DXNn6uKmU/edit?gid=701018613#gid=701018613",  // 智慧排班
     stock:  "https://docs.google.com/spreadsheets/d/1Q2Y8o5dDr_QL6_DsdO2YW9gT6XTb-i06JRZTVIXb8FA/edit?gid=29858393#gid=29858393",  // 庫存與叫貨
+    repairRecords: "https://supabase.com/dashboard/project/szpwfvsacpnxnfjyvclb/editor",
+    maintenanceRecords: "https://supabase.com/dashboard/project/szpwfvsacpnxnfjyvclb/editor",
     social: ""   // 行銷自動化
   },
 
   // 功能清單：狀態可填 "已上線"、"製作中"、"規劃中"
   功能: [
-    { icon: "🧾", name: "訂單統一收單", desc: "LINE、電話、紙本訂單自動整理成一張表", status: "已上線", link: "orders" },
+    { icon: "🧾", name: "訂單統一收單", desc: "開啟線上點餐與店員訂單管理", status: "已上線", link: "orders" },
     { icon: "💬", name: "LINE 客服機器人", desc: "回答保養、保固問題，記下客人留言", status: "已上線", link: "line" },
-    { icon: "🔧", name: "維修預約", desc: "客人線上預約，AI 判斷緊急程度後通知你", status: "已上線", link: "repair" },
+    { icon: "🔧", name: "維修預約", desc: "客人線上預約，AI 判斷緊急程度後通知你", status: "已上線", link: "repairPanel" },
     { icon: "📅", name: "保養提醒", desc: "保養到期的客人，每天早上自動寄信提醒", status: "已上線", link: "care" },
     { icon: "👥", name: "智慧排班", desc: "依訂單量排出店員班表、算好薪資", status: "已上線", link: "shift" },
     { icon: "📦", name: "庫存與叫貨", desc: "咖啡豆、牛奶快用完時提醒你叫貨", status: "已上線", link: "stock" },
@@ -363,12 +367,12 @@ const TICKETS = [
     items: () => [ { title: "王小明｜0912-345-678", text: "想問店裡有沒有賣蛋糕", hot: true } ],
     action: { label: "開啟客人留言表", link: "messages" } },
   { key: "care", count: 2, name: "保養提醒", sub: "今天到期",
-    desc: "保養到期、還沒提醒的客人。按下按鈕，AI 會寫好提醒信寄出，並在試算表標記「已提醒」。每天早上 9 點也會自動執行。",
+    desc: "下方名單為示範。實際執行時，AI 會依 Supabase 到期且未提醒的資料寄信，成功後更新資料庫。另有每日排程；舊試算表暫未同步。",
     items: () => [
       { title: "王小明｜家用半自動咖啡機", text: "上次保養 8/30，今天到期" },
       { title: "李志強｜家用半自動咖啡機", text: "上次保養 8/30，今天到期" }
     ],
-    action: { label: "立即寄出提醒", run: "remind" } }
+    action: { label: "立即執行保養提醒", run: "remind" } }
 ];
 
 const SRC = { line: "LINE", phone: "電話", paper: "紙本" };
@@ -432,34 +436,38 @@ function openLink(key) {
   else toast("這個功能的連結還沒設定，請在檔案開頭的 CONFIG 填入網址");
 }
 
-/* 保養提醒：按鈕呼叫 n8n，立即執行一次提醒流程 */
+/* 保養提醒：使用 POST 與 Basic Auth，不儲存憑證、不自動重送 */
+let reminderPending = false;
 async function runRemind(btn) {
-  const url = CONFIG.連結.remind;
-  const st = $("#runStatus");
-  if (!url) return toast("寄出提醒的網址還沒設定，請在 CONFIG 填入 remind");
-  btn.disabled = true; btn.textContent = "寄送中…"; st.textContent = "";
-  const done = () => {
-    btn.textContent = "已寄出提醒";
-    st.textContent = "n8n 已開始執行。約 1 分鐘內提醒信會寄到客人信箱，試算表也會標記「已提醒」。";
-  };
+  if (reminderPending) return toast("已有請求處理中，請稍候");
+  const st = $("#runStatus"), form = $("#remindCredentials");
+  if (!form.reportValidity()) return;
+  if (!confirm("確定執行到期保養提醒？系統可能寄出實際郵件。")) return;
+  const user = form.elements.user.value;
+  const password = form.elements.password.value;
+  form.reset();
+  reminderPending = true;
+  btn.disabled = true; btn.textContent = "請求處理中…"; st.textContent = "";
   try {
-    const res = await fetch(url);
-    if (res.ok) return done();
-    btn.disabled = false; btn.textContent = "再試一次";
-    st.textContent = "n8n 沒有回應（代碼 " + res.status + "）。請確認「售後保養提醒」流程已發布（Publish）。";
-  } catch (err) {
-    try { await fetch(url, { mode: "no-cors" }); done(); }
-    catch (err2) {
-      btn.disabled = false; btn.textContent = "再試一次";
-      st.textContent = "連不到 n8n，請檢查網路，或確認流程已發布（Publish）。";
+    const auth = btoa(String.fromCharCode(...new TextEncoder().encode(user + ":" + password)));
+    const res = await fetch(CONFIG.連結.remind, {method: "POST", headers: {Authorization: "Basic " + auth}, credentials: "omit", redirect: "error"});
+    if (res.ok) {
+      btn.textContent = "已受理";
+      st.textContent = "n8n 已受理請求，並不代表郵件已寄出。請至 n8n 執行紀錄或 Supabase 確認結果。";
+    } else {
+      btn.textContent = "請確認執行結果";
+      st.textContent = res.status === 401 || res.status === 403 ? "驗證未通過，請確認帳密與權限。" : "請求回應異常（" + res.status + "），請先確認 n8n 執行紀錄，勿直接重送。";
     }
-  }
+  } catch (err) {
+    btn.textContent = "請確認執行結果";
+    st.textContent = "無法確認請求結果（可能為網路或 CORS 問題）。請先檢查 n8n 執行紀錄，勿直接重送。";
+  } finally { reminderPending = false; }
 }
 
 let lastFocus;
 function openSheet(t) {
   lastFocus = document.activeElement;
-  $("#sheetTitle").textContent = `${t.name}（${t.count}）`;
+  $("#sheetTitle").textContent = `${t.name}（示範 ${t.count}）`;
   $("#sheetDesc").textContent = t.desc;
   $("#sheetList").innerHTML = t.items().map(it => `
     <li><b>${esc(it.title)}</b><span class="${it.hot ? "hot" : ""}">${esc(it.text)}</span>
@@ -468,8 +476,9 @@ function openSheet(t) {
   $("#sheetActions").innerHTML = a.href
     ? `<a class="btn" href="${a.href}" data-close>${esc(a.label)}</a>`
     : a.run
-      ? `<button class="btn" type="button" data-run="${a.run}">${esc(a.label)}</button><p class="run-status" id="runStatus" role="status" aria-live="polite"></p><button class="btn ghost" type="button" data-link="sheet">開啟客戶保養表，看提醒狀態</button>`
+      ? `<form id="remindCredentials" autocomplete="off"><label>店長帳號<input name="user" required autocomplete="off" class="auth-input"></label><label>密碼<input name="password" type="password" required autocomplete="off" class="auth-input"></label><button class="btn" type="submit" data-run="${a.run}">${esc(a.label)}</button></form><p class="run-status" id="runStatus" role="status" aria-live="polite"></p><button class="btn ghost" type="button" data-link="sheet">開啟客戶保養表（舊資料）</button><button class="btn ghost" type="button" data-link="maintenanceRecords">Supabase 保養紀錄（需登入）</button>`
       : `<button class="btn" type="button" data-link="${a.link}">${esc(a.label)}</button>`;
+  if (t.key === "repair") $("#sheetActions").insertAdjacentHTML("beforeend", `<button class="btn ghost" type="button" data-link="repairRecords">Supabase 維修紀錄（需登入）</button>`);
   document.body.classList.add("open");
   $("#sheet").focus();
 }
@@ -482,11 +491,17 @@ document.addEventListener("click", e => {
   const ticket = e.target.closest(".ticket");
   if (ticket) return openSheet(TICKETS.find(t => t.key === ticket.dataset.key));
   const runner = e.target.closest("[data-run]");
-  if (runner) return runRemind(runner);
+  if (runner) return; // 由表單 submit 統一處理
   const linker = e.target.closest("[data-link]");
+  if (linker && linker.dataset.link === "repairPanel") return openSheet(TICKETS.find(t => t.key === "repair"));
   if (linker && linker.dataset.link === "care") return openSheet(TICKETS.find(t => t.key === "care"));
   if (linker) { e.preventDefault(); return openLink(linker.dataset.link); }
   if (e.target.closest("[data-close]")) closeSheet();
+});
+document.addEventListener("submit", e => {
+  if (e.target.id !== "remindCredentials") return;
+  e.preventDefault();
+  runRemind(e.target.querySelector("[data-run]"));
 });
 $("#sheetBg").addEventListener("click", closeSheet);
 $("#sheetClose").addEventListener("click", closeSheet);
