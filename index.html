@@ -288,6 +288,14 @@
     .brief-fields { grid-template-columns: 1fr 1fr; }
   }
 
+
+  #marketingDialog { width:min(920px,94vw); max-height:92dvh; border:0; border-radius:20px; padding:20px; background:var(--paper); color:var(--ink); box-shadow:0 20px 80px #0006; }
+  #marketingDialog::backdrop { background:#20150de0; }
+  #marketingDialog video { display:block; width:100%; max-height:65dvh; background:#000; border-radius:12px; }
+  #marketingDialog header { display:flex; justify-content:space-between; align-items:center; gap:12px; margin-bottom:12px; }
+  #marketingDialog h2 { margin:0; }
+  #marketingClose { border:1px solid var(--line); border-radius:10px; background:var(--foam); padding:8px 14px; cursor:pointer; }
+  #marketingStatus { font-size:14px; color:var(--muted); }
 </style>
 </head>
 <body>
@@ -367,6 +375,11 @@
 </div>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
+<dialog id="marketingDialog" aria-labelledby="marketingTitle">
+  <header><h2 id="marketingTitle">烘貓咖啡｜品牌行銷影片</h2><button type="button" id="marketingClose">關閉 ✕</button></header>
+  <video id="marketingVideo" controls playsinline preload="none"></video>
+  <p id="marketingStatus" role="status">組員行銷成果展示</p>
+</dialog>
 <script>
 /* =====================================================
    組員設定區：只要改這裡，不用動下面的程式
@@ -386,7 +399,7 @@ const CONFIG = {
     stock:  "https://docs.google.com/spreadsheets/d/1Q2Y8o5dDr_QL6_DsdO2YW9gT6XTb-i06JRZTVIXb8FA/edit?gid=29858393#gid=29858393",  // 庫存與叫貨
     repairRecords: "./service.html",
     maintenanceRecords: "./service.html",
-    social: ""   // 行銷自動化
+    social: "./marketing.mp4"   // 品牌行銷影片
   },
 
   // 功能清單：狀態可填 "已上線"、"製作中"、"規劃中"
@@ -399,7 +412,7 @@ const CONFIG = {
     { icon: "📅", name: "保養提醒", desc: "保養到期的客人，每天早上自動寄信提醒", status: "已上線", link: "care" },
     { icon: "👥", name: "智慧排班", desc: "依訂單量排出店員班表、算好薪資", status: "已上線", link: "shift" },
     { icon: "📦", name: "庫存與叫貨", desc: "咖啡豆、牛奶快用完時提醒你叫貨", status: "已上線", link: "stock" },
-    { icon: "📣", name: "行銷自動化", desc: "每週自動發布粉專新品貼文", status: "製作中", link: "social" }
+    { icon: "📣", name: "品牌行銷影片", desc: "觀看烘貓咖啡品牌宣傳影片", status: "成果展示", link: "social" }
   ]
 };
 
@@ -462,7 +475,7 @@ $("#rail").innerHTML = TICKETS.map((t, i) => `
     <span class="sub">${esc(t.sub)}</span>
   </button>`).join("");
 
-const chipClass = { "已上線": "live", "製作中": "wip", "規劃中": "plan" };
+const chipClass = { "已上線": "live", "製作中": "wip", "規劃中": "plan", "成果展示": "live" };
 $("#toolList").innerHTML = CONFIG.功能.map(f => `
   <li><button class="tool" type="button" data-link="${f.link}">
     <span class="ico" aria-hidden="true">${f.icon}</span>
@@ -485,6 +498,7 @@ function toast(msg) {
   clearTimeout(toastTimer); toastTimer = setTimeout(() => el.classList.remove("show"), 2600);
 }
 function openLink(key) {
+  if (key === "social") { openMarketing(); return; }
   const url = CONFIG.連結[key];
   if (url) window.open(url, "_blank", "noopener");
   else toast("這個功能的連結還沒設定，請在檔案開頭的 CONFIG 填入網址");
@@ -633,6 +647,24 @@ tabs.forEach(a => a.addEventListener("click", () => {
   });
 })();
 
+
+function openMarketing() {
+  const dialog = document.getElementById('marketingDialog');
+  const video = document.getElementById('marketingVideo');
+  const status = document.getElementById('marketingStatus');
+  if (dialog.open) return;
+  status.textContent = '組員行銷成果展示';
+  video.src = CONFIG.連結.social;
+  dialog.showModal();
+  video.play().catch(() => { if (dialog.open && !video.error) status.textContent = '請按播放器的播放鍵開始觀看。'; });
+}
+(() => {
+  const dialog = document.getElementById('marketingDialog');
+  const video = document.getElementById('marketingVideo');
+  document.getElementById('marketingClose').addEventListener('click', () => dialog.close());
+  dialog.addEventListener('close', () => { video.pause(); video.removeAttribute('src'); video.load(); });
+  video.addEventListener('error', () => { if (dialog.open) document.getElementById('marketingStatus').textContent = '影片無法載入，請確認 marketing.mp4 已上傳至網站。'; });
+})();
 </script>
 </body>
 </html>
