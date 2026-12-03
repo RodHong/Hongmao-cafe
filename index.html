@@ -362,7 +362,7 @@ const TICKETS = [
       { title: "張先生｜故障維修", text: "按下開關完全沒反應，還有燒焦味", hot: true, tag: "緊急程度：高" },
       { title: "陳小姐｜定期保養", text: "想做半年保養，希望週六上午", tag: "緊急程度：低" }
     ],
-    action: { label: "開啟維修預約表單", link: "repair" } },
+    action: { label: "查看維修案件", link: "repairRecords" } },
   { key: "msg", count: 1, name: "客人留言", sub: "等你回電",
     desc: "機器人答不出來的問題，會記下客人的聯絡方式。",
     items: () => [ { title: "示範客戶｜09XX-XXX-001", text: "想問店裡有沒有賣蛋糕", hot: true } ],
@@ -479,7 +479,7 @@ function openSheet(t) {
     : a.run
       ? `<form id="remindCredentials" autocomplete="off"><label>店長帳號<input name="user" required autocomplete="off" class="auth-input"></label><label>密碼<input name="password" type="password" required autocomplete="off" class="auth-input"></label><button class="btn" type="submit" data-run="${a.run}">${esc(a.label)}</button></form><p class="run-status" id="runStatus" role="status" aria-live="polite"></p><button class="btn ghost" type="button" data-link="maintenanceRecords">查看客戶保養紀錄</button>`
       : `<button class="btn" type="button" data-link="${a.link}">${esc(a.label)}</button>`;
-  if (t.key === "repair") $("#sheetActions").insertAdjacentHTML("beforeend", `<button class="btn ghost" type="button" data-link="repairRecords">查看維修案件</button>`);
+  if (t.key === "repair") $("#sheetActions").insertAdjacentHTML("beforeend", `<button class="btn ghost" type="button" data-link="repair">開啟維修預約表單</button>`);
   document.body.classList.add("open");
   $("#sheet").focus();
 }
