@@ -292,7 +292,7 @@
     <button class="btn ghost" type="button" data-link="orders">開啟實際訂單管理 →</button>
   </section>
 
-  <p class="demo-note">首頁票卡、訂單、留言與預約皆為示範資料，尚未即時同步。各功能入口可開啟實際系統；保養提醒與維修預約使用 Supabase。</p>
+  <p class="demo-note">首頁票卡、訂單、留言與預約皆為示範資料，尚未即時同步。售後服務及留言管理預設為成果展示模式，登入後可查詢正式資料。</p>
 
   <nav class="tabbar" aria-label="主要選單">
     <div class="side-brand" aria-hidden="true">店長 AI 助理<small>每天打開先看這裡</small></div>
@@ -325,15 +325,14 @@ const CONFIG = {
   連結: {
     chat:   "https://darkhong.app.n8n.cloud/webhook/7265c840-e56c-4108-b939-315b71ddb36d/chat", // 網頁客服機器人
     repair: "https://darkhong.app.n8n.cloud/form/9a7cf8df-08a3-4a4c-94ae-a9b887393732",         // 維修預約表單
-    sheet:  "https://docs.google.com/spreadsheets/d/18gaYdoF2vuZNhqaP-7Akj0XprN0_s3qHaAbiynmHKNI/edit?gid=0#gid=0",  // 咖啡機客戶保養表（Google 試算表：客戶狀態）
-    messages: "https://docs.google.com/spreadsheets/d/18gaYdoF2vuZNhqaP-7Akj0XprN0_s3qHaAbiynmHKNI/edit?gid=765788114#gid=765788114",  // 客人留言（同一份試算表的「客人留言」分頁）
+    messages: "https://script.google.com/macros/s/AKfycbyS5wWXRRfl8I1lrYNEulsb5TzmJydHBNy_QvIMaeu-vWx0c2bLtoFKSirvheI5M1sK5A/exec", // 客人留言管理中心
     remind: "https://darkhong.app.n8n.cloud/webhook/care-remind",  // 保養提醒：網頁按鈕立即寄出（n8n Webhook）
     line:   "https://lin.ee/OeyZwJj",  // LINE 官方帳號加好友連結
     orders: "https://lcwuhsien.github.io/hongmao-coffee-test/?view=staff",  // 訂單統一收單
     shift:  "https://docs.google.com/spreadsheets/d/1GmIylCvMqbLsp6ldbjuCFIVE8JpmeZChZ9DXNn6uKmU/edit?gid=701018613#gid=701018613",  // 智慧排班
     stock:  "https://docs.google.com/spreadsheets/d/1Q2Y8o5dDr_QL6_DsdO2YW9gT6XTb-i06JRZTVIXb8FA/edit?gid=29858393#gid=29858393",  // 庫存與叫貨
-    repairRecords: "https://supabase.com/dashboard/project/szpwfvsacpnxnfjyvclb/editor",
-    maintenanceRecords: "https://supabase.com/dashboard/project/szpwfvsacpnxnfjyvclb/editor",
+    repairRecords: "./service.html",
+    maintenanceRecords: "./service.html",
     social: ""   // 行銷自動化
   },
 
@@ -342,6 +341,8 @@ const CONFIG = {
     { icon: "🧾", name: "訂單統一收單", desc: "開啟線上點餐與店員訂單管理", status: "已上線", link: "orders" },
     { icon: "💬", name: "LINE 客服機器人", desc: "回答保養、保固問題，記下客人留言", status: "已上線", link: "line" },
     { icon: "🔧", name: "維修預約", desc: "客人線上預約，AI 判斷緊急程度後通知你", status: "已上線", link: "repairPanel" },
+    { icon: "💬", name: "客人留言管理", desc: "查詢客人留言與處理狀態", status: "已上線", link: "messages" },
+    { icon: "🛠️", name: "售後服務管理", desc: "查看維修案件、AI 分析與保養紀錄", status: "已上線", link: "repairRecords" },
     { icon: "📅", name: "保養提醒", desc: "保養到期的客人，每天早上自動寄信提醒", status: "已上線", link: "care" },
     { icon: "👥", name: "智慧排班", desc: "依訂單量排出店員班表、算好薪資", status: "已上線", link: "shift" },
     { icon: "📦", name: "庫存與叫貨", desc: "咖啡豆、牛奶快用完時提醒你叫貨", status: "已上線", link: "stock" },
@@ -364,10 +365,10 @@ const TICKETS = [
     action: { label: "開啟維修預約表單", link: "repair" } },
   { key: "msg", count: 1, name: "客人留言", sub: "等你回電",
     desc: "機器人答不出來的問題，會記下客人的聯絡方式。",
-    items: () => [ { title: "王小明｜0912-345-678", text: "想問店裡有沒有賣蛋糕", hot: true } ],
-    action: { label: "開啟客人留言表", link: "messages" } },
+    items: () => [ { title: "示範客戶｜09XX-XXX-001", text: "想問店裡有沒有賣蛋糕", hot: true } ],
+    action: { label: "開啟客人留言管理中心", link: "messages" } },
   { key: "care", count: 2, name: "保養提醒", sub: "今天到期",
-    desc: "下方名單為示範。實際執行時，AI 會依 Supabase 到期且未提醒的資料寄信，成功後更新資料庫。另有每日排程；舊試算表暫未同步。",
+    desc: "下方名單為示範。實際執行時，AI 會依 Supabase 到期且未提醒的資料寄信，成功後更新資料庫。另有每日排程。",
     items: () => [
       { title: "王小明｜家用半自動咖啡機", text: "上次保養 8/30，今天到期" },
       { title: "李志強｜家用半自動咖啡機", text: "上次保養 8/30，今天到期" }
@@ -476,9 +477,9 @@ function openSheet(t) {
   $("#sheetActions").innerHTML = a.href
     ? `<a class="btn" href="${a.href}" data-close>${esc(a.label)}</a>`
     : a.run
-      ? `<form id="remindCredentials" autocomplete="off"><label>店長帳號<input name="user" required autocomplete="off" class="auth-input"></label><label>密碼<input name="password" type="password" required autocomplete="off" class="auth-input"></label><button class="btn" type="submit" data-run="${a.run}">${esc(a.label)}</button></form><p class="run-status" id="runStatus" role="status" aria-live="polite"></p><button class="btn ghost" type="button" data-link="sheet">開啟客戶保養表（舊資料）</button><button class="btn ghost" type="button" data-link="maintenanceRecords">Supabase 保養紀錄（需登入）</button>`
+      ? `<form id="remindCredentials" autocomplete="off"><label>店長帳號<input name="user" required autocomplete="off" class="auth-input"></label><label>密碼<input name="password" type="password" required autocomplete="off" class="auth-input"></label><button class="btn" type="submit" data-run="${a.run}">${esc(a.label)}</button></form><p class="run-status" id="runStatus" role="status" aria-live="polite"></p><button class="btn ghost" type="button" data-link="maintenanceRecords">查看客戶保養紀錄</button>`
       : `<button class="btn" type="button" data-link="${a.link}">${esc(a.label)}</button>`;
-  if (t.key === "repair") $("#sheetActions").insertAdjacentHTML("beforeend", `<button class="btn ghost" type="button" data-link="repairRecords">Supabase 維修紀錄（需登入）</button>`);
+  if (t.key === "repair") $("#sheetActions").insertAdjacentHTML("beforeend", `<button class="btn ghost" type="button" data-link="repairRecords">查看維修案件</button>`);
   document.body.classList.add("open");
   $("#sheet").focus();
 }
