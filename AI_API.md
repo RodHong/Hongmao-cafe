@@ -1,6 +1,6 @@
 # AI 店長 API 契約 v1
 
-T07-C.1 使用本機規則式測試回應，AI 服務尚未連線。`assets/ai-service.js` 集中保留端點，預設為 `null`。既有 CSP `connect-src 'none'` 不變。這份契約是新版代理的提案，未套用至 V1 n8n。
+T07-C.1 使用本機規則式測試回應，AI 服務尚未連線。`assets/ai-service.js` 集中保留端點，預設為 `null`。既有 CSP `connect-src 'none'` 不變。這份契約未套用至 V1 n8n。T07-C.3 的 Edge Function 測試準備、`gemini-test` 模式與啟用閘門見 [AI_EDGE_SETUP.md](AI_EDGE_SETUP.md)。以下原始 JSON 範例保留 `test` 模式。
 
 ## 資料來源與流程
 

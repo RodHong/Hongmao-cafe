@@ -155,7 +155,7 @@
               <span class="mode">測試模式</span>
             </div>
             <div class="panel ai-panel">
-              <p class="muted">AI 服務尚未連線。試跑會使用當下的本機展示快照與規則式測試回應。</p>
+              <p class="muted" id="ai-connection">AI 服務尚未連線。試跑會使用當下的本機展示快照與規則式測試回應。</p>
               <dl class="ai-metadata">
                 <div><dt>資料來源</dt><dd id="ai-source">本機展示資料</dd></div>
                 <div><dt>分析日期</dt><dd id="ai-date">—</dd></div>
@@ -187,6 +187,7 @@
               </form>
               <p id="ai-question-status" class="data-status" role="status"></p>
               <p id="ai-answer" class="ai-answer" hidden></p>
+              <p id="ai-answer-metrics" class="muted" hidden></p>
             </section>
           </section>
           <section class="module-section" id="manager-tools" aria-labelledby="manager-tools-title">

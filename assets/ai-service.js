@@ -1,8 +1,11 @@
 'use strict';
 
 const aiConfig = Object.freeze({
-  endpoint: null, // No external endpoint is approved for T07-C.1.
-  timeoutMs: 8000
+  endpoint: null, // Only configure the approved Supabase test Edge Function.
+  edgeOrigin: null,
+  publishableKey: null,
+  timeoutMs: 8000,
+  geminiTimeoutMs: 38000
 });
 
 const aiAreas = ['sales', 'inventory', 'workforce', 'customerService'];
@@ -105,14 +108,31 @@ function createAiClient({ transport, timeoutMs = aiConfig.timeoutMs, mode = 'tes
   };
 }
 
-async function aiHttpTransport(request, signal) {
-  if (!aiConfig.endpoint) throw new AiServiceError('UNAVAILABLE', '尚未設定核准的 AI 服務。');
-  const endpoint = new URL(aiConfig.endpoint, location.href);
-  if (endpoint.origin !== location.origin) throw new AiServiceError('UNAVAILABLE', 'AI 端點必須經同來源後端代理。');
+async function aiHttpTransport(request, signal, getAccessToken, config = aiConfig) {
+  if (!config.endpoint || !config.edgeOrigin || typeof getAccessToken !== 'function') {
+    throw new AiServiceError('UNAVAILABLE', '尚未設定核准的 Gemini 測試服務。');
+  }
+  const endpoint = new URL(config.endpoint);
+  if (endpoint.protocol !== 'https:' || endpoint.origin !== config.edgeOrigin ||
+      endpoint.pathname !== '/functions/v1/hongmao-ai' || endpoint.username || endpoint.password ||
+      endpoint.search || endpoint.hash ||
+      (config.publishableKey && !/^sb_publishable_[\w-]+$/.test(config.publishableKey))) {
+    throw new AiServiceError('UNAVAILABLE', 'Gemini 端點必須使用已核准的 Supabase Edge Function。');
+  }
+  // This callback must be sourced from the real Auth session. The proxy
+  // independently verifies the token and role; exhibit roles grant no access.
+  const token = await getAccessToken();
+  if (typeof token !== 'string' || token.length > 4096 || !/^[\w-]+\.[\w-]+\.[\w-]+$/.test(token)) {
+    throw new AiServiceError('UNAUTHORIZED', '請重新驗證員工工作階段。');
+  }
+  signal.throwIfAborted();
+  const headers = {
+    'Content-Type': 'application/json', Accept: 'application/json', Authorization: 'Bearer ' + token
+  };
+  if (config.publishableKey) headers.apikey = config.publishableKey;
   const response = await fetch(endpoint, {
-    method: 'POST', credentials: 'same-origin', redirect: 'error', cache: 'no-store',
-    headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-    body: JSON.stringify(request), signal
+    method: 'POST', credentials: 'omit', redirect: 'error', cache: 'no-store',
+    headers, body: JSON.stringify(request), signal
   });
   const isJson = response.headers.get('Content-Type')?.includes('application/json');
   const body = isJson ? await response.json().catch(() => null) : null;
@@ -125,6 +145,13 @@ async function aiHttpTransport(request, signal) {
   }
   if (!body) throw new AiServiceError('INVALID_RESPONSE', '服務未回傳有效 JSON。');
   return body;
+}
+
+function createGeminiTestClient(getAccessToken) {
+  return createAiClient({
+    transport: (request, signal) => aiHttpTransport(request, signal, getAccessToken),
+    mode: 'gemini-test', timeoutMs: aiConfig.geminiTimeoutMs
+  });
 }
 
 async function aiTestTransport(request, signal) {

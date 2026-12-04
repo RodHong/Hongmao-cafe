@@ -27,11 +27,27 @@ const aiStatus = document.querySelector('#ai-status');
 const aiQuestionStatus = document.querySelector('#ai-question-status');
 const aiAnswer = document.querySelector('#ai-answer');
 const aiResults = document.querySelector('#ai-results');
+const aiAnswerMetrics = document.querySelector('#ai-answer-metrics');
+const aiConnection = document.querySelector('#ai-connection');
+const aiDisconnected = aiConnection.textContent;
 const aiHistoryTime = document.querySelector('#ai-history-time');
 let aiClient = createAiClient({ transport: aiTestTransport });
 let aiBusy = false;
 let aiSession = 0;
 let aiLastAnalysis = readAiHistory();
+let aiGeminiClient = null;
+
+// Integration point for a future authenticated Supabase session controller.
+// No client is attached to the exhibition login.
+function setAiGeminiTestSession(getAccessToken) {
+  clearAiSession();
+  aiGeminiClient = aiConfig.endpoint && typeof getAccessToken === 'function'
+    ? createGeminiTestClient(getAccessToken) : null;
+  aiConnection.textContent = aiGeminiClient
+    ? 'Gemini 真實模型測試入口已設定；只送出本機展示快照，權限由服務端驗證。'
+    : aiDisconnected;
+  if (!managerPanel.hidden) refreshAiMetadata();
+}
 
 for (const question of aiPrompts) {
   const button = element('button', question, 'logout');
@@ -65,6 +81,10 @@ function aiShowBusy(value) {
 
 function clearAiSession() {
   aiSession++;
+  aiGeminiClient = null;
+  aiConnection.textContent = aiDisconnected;
+  if (aiLastAnalysis?.mode === 'gemini-test') aiLastAnalysis = readAiHistory();
+  aiAnswerMetrics.hidden = true;
   aiShowBusy(false);
   aiRetryButton.hidden = true;
   aiQuestionForm.reset();
@@ -101,15 +121,16 @@ function renderAiHistory(updatedAt, sourceAvailable = true) {
   const { result, capturedAt, updatedAt: previousUpdate } = aiLastAnalysis;
   const freshness = !sourceAvailable ? ' · 目前來源不可用'
     : updatedAt !== previousUpdate ? ' · 來源已變更，請重新分析' : '';
-  aiHistoryTime.textContent = '測試回應 ' + aiFormatTime(result.generatedAt) +
+  const gemini = aiLastAnalysis.mode === 'gemini-test';
+  aiHistoryTime.textContent = (gemini ? 'Gemini 真實模型測試回應 · 展示資料 ' : '測試回應（本機規則式） ') + aiFormatTime(result.generatedAt) +
     '（台北） · 快照擷取 ' + aiFormatTime(capturedAt) + freshness;
   const sections = [
     ['營運摘要', [result.summary]],
     ...Object.entries(aiSectionNames).map(([area, label]) =>
       [label, result.findings.filter(finding => finding.area === area).map(finding => finding.text)]),
-    ['優先處理事項', result.risks.map(risk => '優先級 ' + aiPriorityText[risk.priority] +
+    [gemini ? 'Gemini 優先處理建議（待核對）' : '優先處理事項', result.risks.map(risk => '優先級 ' + aiPriorityText[risk.priority] +
       '｜' + risk.source + '｜' + risk.reason + ' ' + risk.action)],
-    ['具體改善建議', result.recommendations],
+    [gemini ? 'Gemini 改善建議（待核對）' : '具體改善建議', result.recommendations],
     ['資料不足', result.missingData],
     ['分析限制', result.limitations]
   ];
@@ -136,7 +157,10 @@ async function executeAi(operation) {
     localStatus(status, '請輸入營運問題。', true);
     return;
   }
-  if (isQuestion) aiAnswer.hidden = true;
+  if (isQuestion) {
+    aiAnswer.hidden = true;
+    aiAnswerMetrics.hidden = true;
+  }
   const currentSession = aiSession;
   aiShowBusy(true);
   localStatus(status, isQuestion ? '正在取得測試問答…' : '正在產生測試分析…');
@@ -144,25 +168,46 @@ async function executeAi(operation) {
     const snapshot = aiSnapshotProvider.readSummary();
     const bytes = crypto.getRandomValues(new Uint8Array(16));
     const requestId = Array.from(bytes, value => value.toString(16).padStart(2, '0')).join('');
-    const result = await aiClient.run({ schemaVersion: 1, requestId, operation, question, snapshot });
+    const request = { schemaVersion: 1, requestId, operation, question, snapshot };
+    let result;
+    let mode = 'test';
+    let usedFallback = false;
+    if (aiGeminiClient) {
+      try {
+        result = await aiGeminiClient.run(request);
+        mode = 'gemini-test';
+      } catch {
+        usedFallback = true;
+        result = await aiClient.run(request);
+      }
+    } else {
+      result = await aiClient.run(request);
+    }
+    const gemini = mode === 'gemini-test';
+    const fallbackNotice = 'AI 服務暫時無法使用，已改用本機規則式備援。';
     if (currentSession !== aiSession) return;
     if (isQuestion) {
-      aiAnswer.textContent = result.answer;
+      aiAnswer.textContent = gemini ? 'Gemini 測試建議（待核對）｜' + result.answer : result.answer;
+      if (gemini) {
+        aiAnswerMetrics.textContent = '程式核對資料｜' + result.findings.map(item => item.text).join(' ');
+        aiAnswerMetrics.hidden = false;
+      }
       aiAnswer.hidden = false;
-      localStatus(status, '已顯示規則式測試回應。');
+      localStatus(status, usedFallback ? fallbackNotice : gemini ? '已顯示 Gemini 真實模型測試回應。' : '已顯示規則式測試回應。');
     } else {
-      aiLastAnalysis = { requestId, capturedAt: snapshot.capturedAt, updatedAt: snapshot.sourceUpdatedAt, result };
+      aiLastAnalysis = { requestId, capturedAt: snapshot.capturedAt, updatedAt: snapshot.sourceUpdatedAt, result, mode };
       let saved = true;
       try {
         const { result, ...meta } = aiLastAnalysis;
-        localStorage.setItem(aiHistoryKey, JSON.stringify({
+        if (!gemini) localStorage.setItem(aiHistoryKey, JSON.stringify({
           ...meta, response: { schemaVersion: 1, requestId, mode: 'test', result }
         }));
       } catch {
         saved = false;
       }
       refreshAiMetadata();
-      localStatus(status, saved ? '已產生測試分析。' : '分析已產生，此瀏覽器無法保存紀錄。');
+      localStatus(status, usedFallback ? fallbackNotice : gemini ? '已產生 Gemini 真實模型測試分析。'
+        : saved ? '已產生測試分析。' : '分析已產生，此瀏覽器無法保存紀錄。');
     }
   } catch (error) {
     if (currentSession !== aiSession) return;
