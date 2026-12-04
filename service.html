@@ -8,6 +8,8 @@
 .embedded-demo #search { flex: 1 1 180px; min-width: 0; }
 .embedded-demo #filter { flex: 0 1 auto; min-width: 0; }
 .embedded-demo #search, .embedded-demo #filter { max-width: 100%; }
+.embedded-demo .case-action { margin-top: 10px; }
+.embedded-demo .case-action select, .embedded-demo .case-action button { max-width: 100%; }
 @media (max-width: 420px) {
   .embedded-demo #search, .embedded-demo #filter { flex: 1 1 100%; width: 100%; }
 }
@@ -15,6 +17,7 @@
 'use strict';
 const options = new URLSearchParams(location.search);
 const embeddedDemo = options.get('mode') === 'embedded-demo';
+let sharedDemo = false;
 const API='https://darkhong.app.n8n.cloud/webhook/service-data';
 const $=id=>document.getElementById(id);let auth=null,data=null,tab='repair',generation=0,busy=false,demo=true;
 const el=(tag,value,cls)=>{const n=document.createElement(tag);if(value!=null)n.textContent=String(value);if(cls)n.className=cls;return n};
@@ -25,10 +28,37 @@ async function requestData(){const response=await fetch(API,{method:'GET',header
 async function load(initial){if(embeddedDemo||busy)return;busy=true;const token=++generation;$('enter').disabled=$('refresh').disabled=true;const msg=$(initial?'loginError':'notice');msg.textContent='';try{const result=await requestData();if(token!==generation)return;demo=false;data=result;$('logout').textContent='登出';$('modeNote').textContent='正式資料・唯讀查詢模式';$('login').hidden=true;$('app').hidden=false;$('updated').textContent='更新時間：'+time(data.updated_at);render();}catch(e){if(token!==generation)return;msg.textContent=e instanceof TypeError?'無法連線，請確認網路或跨網域設定。':e.message;if(initial)auth=null;else msg.textContent+=' 目前顯示上次成功載入的資料。';}finally{if(token===generation){busy=false;$('enter').disabled=$('refresh').disabled=false;}}}
 $('form').addEventListener('submit',e=>{e.preventDefault();if(busy)return;const bytes=new TextEncoder().encode($('user').value+':'+$('pass').value);auth='Basic '+btoa(Array.from(bytes,b=>String.fromCharCode(b)).join(''));$('pass').value='';load(true);});
 $('refresh').onclick=()=>demo?showDemo():load(false);$('logout').onclick=()=>{const wasDemo=demo;generation++;busy=false;auth=data=null;$('records').replaceChildren();$('stats').replaceChildren();$('search').value='';$('updated').textContent='';$('notice').textContent='';$('loginError').textContent='';$('user').value='';$('pass').value='';$('enter').disabled=$('refresh').disabled=false;$('app').hidden=true;$('login').hidden=false;if(!wasDemo)showDemo();};
-function switchTab(t){tab=t;$('repairTab').classList.toggle('active',t==='repair');$('careTab').classList.toggle('active',t==='care');$('bookingTab').classList.toggle('active',t==='booking');$('filter').replaceChildren();for(const [v,l] of (t!=='care'?[['all','全部狀態'],['待處理','待處理'],['處理中','處理中'],['已完成','已完成'],['已取消','已取消'],['urgent','緊急案件']]:[['all','全部狀態'],['due','到期待提醒'],['未提醒','未提醒'],['已提醒','已提醒'],['missing','缺少保養日期']])){const o=el('option',l);o.value=v;$('filter').append(o);}render();}
+function switchTab(t){tab=t;$('repairTab').classList.toggle('active',t==='repair');$('careTab').classList.toggle('active',t==='care');$('bookingTab').classList.toggle('active',t==='booking');$('filter').replaceChildren();for(const [v,l] of (t!=='care'?[['all','全部狀態'],['待處理','待處理'],['處理中','處理中'],['已完成','已完成'],['已取消','已取消'],['urgent','緊急案件']]:[['all','全部狀態'],['due','到期待提醒'],['未提醒','未提醒'],['已提醒','已提醒'],['missing','缺少保養日期']])){const o=el('option',l);o.value=v;$('filter').append(o);}if (embeddedDemo && t === 'booking') $('filter').add(new Option('已確認', '已確認'));render();}
 $('repairTab').onclick=()=>switchTab('repair');$('careTab').onclick=()=>switchTab('care');$('bookingTab').onclick=()=>switchTab('booking');$('search').oninput=render;$('filter').onchange=render;
-function render(){if(!data)return;const repair=tab!=='care',s=data.summary;const isCareBooking=r=>String(r.service_type??'').trim()==='定期保養';const source=repair?data.repairs.filter(r=>tab==='booking'?isCareBooking(r):!isCareBooking(r)):data.maintenance;const stats=repair?[[tab==='booking'?'保養預約':'維修案件',source.length],['待處理',source.filter(r=>r.booking_status==='待處理').length],['緊急案件',source.filter(r=>r.urgency_level==='高'&&['待處理','處理中'].includes(r.booking_status)).length]]:[['保養客戶',s.maintenance_total],['到期待提醒',s.maintenance_due],['已提醒',s.maintenance_reminded]];$('stats').replaceChildren();stats.forEach(([label,num],i)=>{const n=el('div',null,'stat '+(repair&&i===2?'urgent':''));n.append(el('span',label),el('strong',num));$('stats').append(n);});const q=$('search').value.trim().toLowerCase(),f=$('filter').value||'all';const rows=source.filter(r=>{const status=repair?r.booking_status:r.reminder_status;return [r.id,r.customer_name,r.machine_type,r.model,r.service_type].some(v=>String(v??'').toLowerCase().includes(q))&&(f==='all'||f===status||(f==='urgent'&&r.urgency_level==='高'&&['待處理','處理中'].includes(status))||(f==='due'&&r.is_due)||(f==='missing'&&!r.next_maintenance_date));});$('count').textContent='共 '+rows.length+' 筆紀錄';$('records').replaceChildren();if(!rows.length)$('records').append(el('p','沒有符合條件的紀錄。','muted'));for(const r of rows){const n=el('article',null,'record');n.append(el('span',(repair?'R-':'M-')+String(r.id).padStart(3,'0'),'pill'),el('span',repair?r.booking_status:r.reminder_status,'pill green'));if(repair&&r.urgency_level==='高')n.append(el('span','高緊急程度','pill red'));if(!repair&&r.is_due)n.append(el('span','到期待提醒','pill red'));n.append(el('h3',r.customer_name||'未填姓名'),el('div',repair?[r.machine_type,r.service_type].join('｜'):r.model));if(repair){n.append(el('p','希望日期：'+date(r.preferred_date)+' '+(r.preferred_period||'')+'｜通知：'+(r.notification_status||'未填寫'),'muted'),el('div','問題描述：'+(r.description||'無')+'\nAI 分析：'+(r.ai_analysis||'待人工判斷'),'detail'),el('p','建立時間：'+time(r.created_at),'muted'));}else{n.append(el('div','購買日期：'+date(r.purchase_date)+'\n上次保養：'+date(r.last_maintenance_date)+'\n下次保養：'+date(r.next_maintenance_date)+'\n提醒時間：'+time(r.reminded_at),'detail'));if(!r.next_maintenance_date)n.append(el('p','缺少保養日期，需人工確認。','muted'));} $('records').append(n);}}
+function render(){if(!data)return;const repair=tab!=='care',s=data.summary;const isCareBooking=r=>String(r.service_type??'').trim()==='定期保養';const source=repair?data.repairs.filter(r=>tab==='booking'?isCareBooking(r):!isCareBooking(r)):data.maintenance;const stats=repair?[[tab==='booking'?'保養預約':'維修案件',source.length],['待處理',source.filter(r=>r.booking_status==='待處理').length],['緊急案件',source.filter(r=>r.urgency_level==='高'&&['待處理','處理中'].includes(r.booking_status)).length]]:[['保養客戶',s.maintenance_total],['到期待提醒',s.maintenance_due],['已提醒',s.maintenance_reminded]];$('stats').replaceChildren();stats.forEach(([label,num],i)=>{const n=el('div',null,'stat '+(repair&&i===2?'urgent':''));n.append(el('span',label),el('strong',num));$('stats').append(n);});const q=$('search').value.trim().toLowerCase(),f=$('filter').value||'all';const rows=source.filter(r=>{const status=repair?r.booking_status:r.reminder_status;return [r.id,r.customer_name,r.machine_type,r.model,r.service_type].some(v=>String(v??'').toLowerCase().includes(q))&&(f==='all'||f===status||(f==='urgent'&&r.urgency_level==='高'&&['待處理','處理中'].includes(status))||(f==='due'&&r.is_due)||(f==='missing'&&!r.next_maintenance_date));});$('count').textContent='共 '+rows.length+' 筆紀錄';$('records').replaceChildren();if(!rows.length)$('records').append(el('p','沒有符合條件的紀錄。','muted'));for(const r of rows){const n=el('article',null,'record');n.append(el('span',(repair?'R-':'M-')+String(r.id).padStart(3,'0'),'pill'),el('span',repair?r.booking_status:r.reminder_status,'pill green'));if(repair&&r.urgency_level==='高')n.append(el('span','高緊急程度','pill red'));if(!repair&&r.is_due)n.append(el('span','到期待提醒','pill red'));n.append(el('h3',r.customer_name||'未填姓名'),el('div',repair?[r.machine_type,r.service_type].join('｜'):r.model));if(repair){n.append(el('p','希望日期：'+date(r.preferred_date)+' '+(r.preferred_period||'')+'｜通知：'+(r.notification_status||'未填寫'),'muted'),el('div','問題描述：'+(r.description||'無')+'\nAI 分析：'+(r.ai_analysis||'待人工判斷'),'detail'),el('p','建立時間：'+time(r.created_at),'muted'));}else{n.append(el('div','購買日期：'+date(r.purchase_date)+'\n上次保養：'+date(r.last_maintenance_date)+'\n下次保養：'+date(r.next_maintenance_date)+'\n提醒時間：'+time(r.reminded_at),'detail'));if(!r.next_maintenance_date)n.append(el('p','缺少保養日期，需人工確認。','muted'));} if (sharedDemo && repair) addCaseActions(n, r);
+ $('records').append(n);}}
 $('backDemo').onclick=()=>{generation++;busy=false;auth=null;$('pass').value='';$('enter').disabled=$('refresh').disabled=false;showDemo();};
+function addCaseActions(card, row) {
+  const booking = tab === 'booking';
+  if (booking && row.booking_status !== '待處理') return;
+  const actions = el('div', null, 'bar case-action');
+  const update = el('button', booking ? '確認展示預約' : '更新案件狀態');
+  update.type = 'button';
+  const select = el('select');
+  if (!booking) {
+    select.setAttribute('aria-label', '案件處理狀態');
+    for (const state of ['待處理', '處理中', '已完成', '已取消']) select.add(new Option(state, state));
+    select.value = row.booking_status;
+    actions.append(select);
+  }
+  update.onclick = () => {
+    parent.postMessage({
+      type: 'hongmao-demo-case-update',
+      kind: booking ? 'bookings' : 'repairs',
+      id: row.id,
+      current: row.booking_status,
+      next: booking ? '已確認' : select.value
+    }, location.origin);
+  };
+  actions.append(update);
+  card.append(actions);
+}
+
 if (embeddedDemo) {
   document.body.classList.add('embedded-demo');
   document.querySelector('header a').hidden = true;
@@ -39,4 +69,16 @@ const firstTab = embeddedDemo && ['repair', 'booking', 'care'].includes(requeste
   ? requestedView
   : 'repair';
 switchTab(firstTab);showDemo();
+if (embeddedDemo && parent !== window) {
+  const requestSnapshot = () => parent.postMessage({ type: 'hongmao-demo-ready' }, location.origin);
+  $('refresh').onclick = requestSnapshot;
+  window.addEventListener('message', event => {
+    if (event.source !== parent || event.origin !== location.origin || event.data?.type !== 'hongmao-demo-snapshot') return;
+    data = event.data.data;
+    sharedDemo = true;
+    $('updated').textContent = '展覽展示｜本機案件與預約資料';
+    render();
+  });
+  requestSnapshot();
+}
 </script></body></html>
