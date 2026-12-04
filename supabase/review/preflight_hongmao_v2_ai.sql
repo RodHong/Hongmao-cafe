@@ -1,4 +1,4 @@
--- Read only. Run in the intended project as the proposed deployer.
+-- Read only. Run in V2 project fmaucoicgolaiwojdiiz as the proposed deployer.
 begin read only;
 set local statement_timeout = '5s';
 
@@ -19,19 +19,23 @@ where d.datname = current_database() and exists (
   where a.grantee = 0 and a.privilege_type = 'CREATE'
 );
 
--- Missing columns or false grant options block the scoped Auth grants.
+-- All five rows must be true in both columns. No Auth grants are added.
 with required(name, column_name) as (
   values ('sessions','id'), ('sessions','user_id'), ('sessions','not_after'),
          ('users','id'), ('users','banned_until')
 )
 select required.name, required.column_name, a.attnum is not null as column_exists,
-       coalesce(pg_catalog.has_column_privilege(current_user, c.oid, a.attnum, 'SELECT WITH GRANT OPTION'), false) as can_grant_select
+       coalesce(pg_catalog.has_column_privilege(current_user, c.oid, a.attnum, 'SELECT'), false) as can_read
 from required
 left join pg_catalog.pg_class c on c.oid = pg_catalog.to_regclass('auth.' || required.name)
 left join pg_catalog.pg_attribute a on a.attrelid = c.oid and a.attname = required.column_name and not a.attisdropped;
 select current_setting('server_version_num')::int >= 160000 as supported_role_grants, current_user as deployer, r.rolsuper or r.rolcreaterole as can_create_roles,
        pg_catalog.has_database_privilege(current_user, current_database(), 'CREATE') as can_create_schema,
-       coalesce(pg_catalog.has_schema_privilege(current_user, pg_catalog.to_regnamespace('auth'), 'USAGE WITH GRANT OPTION'), false) as can_grant_auth_usage
+       coalesce(pg_catalog.has_schema_privilege(current_user, pg_catalog.to_regnamespace('auth'), 'USAGE'), false) as can_use_auth,
+       case when pg_catalog.to_regclass('auth.sessions') is null or pg_catalog.to_regclass('auth.users') is null then false
+            else not pg_catalog.row_security_active(pg_catalog.to_regclass('auth.sessions'))
+             and not pg_catalog.row_security_active(pg_catalog.to_regclass('auth.users'))
+       end as existing_auth_visibility
 from pg_catalog.pg_roles r where r.rolname = current_user;
 
 -- A fresh NOINHERIT role still receives PUBLIC privileges. List blockers

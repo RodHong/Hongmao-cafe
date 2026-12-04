@@ -1,8 +1,11 @@
-// Check names only. A hosted runtime with these ambient credentials is not isolated.
-export const privilegedEnvironmentNames = [
-  'SUPABASE_SERVICE_ROLE_KEY', 'SUPABASE_SECRET_KEYS', 'SUPABASE_DB_URL',
-  'SUPABASE_JWT_SECRET', 'JWT_SECRET'
-];
+export const v2ProjectRef = 'fmaucoicgolaiwojdiiz';
+export const v2ProjectOrigin = 'https://' + v2ProjectRef + '.supabase.co';
+
+export function approvedHostedProject(origin, deploymentId) {
+  if (origin !== v2ProjectOrigin || typeof deploymentId !== 'string') return false;
+  const [project, functionId, version, extra] = deploymentId.split('_');
+  return project === v2ProjectRef && Boolean(functionId) && /^[0-9]+$/.test(version ?? '') && extra === undefined;
+}
 
 export function dedicatedDatabaseUrl(value, projectRef) {
   if (typeof projectRef !== 'string' || !/^[a-z0-9]+$/.test(projectRef)) return null;

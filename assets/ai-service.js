@@ -113,7 +113,7 @@ async function aiHttpTransport(request, signal, getAccessToken, config = aiConfi
     throw new AiServiceError('UNAVAILABLE', '尚未設定核准的 Gemini 測試服務。');
   }
   const endpoint = new URL(config.endpoint);
-  if (endpoint.protocol !== 'https:' || endpoint.origin !== config.edgeOrigin ||
+  if (endpoint.origin !== 'https://fmaucoicgolaiwojdiiz.supabase.co' || endpoint.origin !== config.edgeOrigin ||
       endpoint.pathname !== '/functions/v1/hongmao-v2-ai' || endpoint.username || endpoint.password ||
       endpoint.search || endpoint.hash ||
       (config.publishableKey && !/^sb_publishable_[\w-]+$/.test(config.publishableKey))) {

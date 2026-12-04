@@ -1,6 +1,6 @@
 import postgres from 'npm:postgres@3.4.7';
 import { createHandler } from './handler.mjs';
-import { dedicatedDatabaseUrl, privilegedEnvironmentNames } from './isolation.mjs';
+import { approvedHostedProject, dedicatedDatabaseUrl, v2ProjectOrigin, v2ProjectRef } from './isolation.mjs';
 
 const env = (name: string) => Deno.env.get(name) ?? '';
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -14,10 +14,9 @@ function parseOrigin(value: string) {
   }
 }
 
-const project = parseOrigin(env('HONGMAO_V2_AI_AUTH_ORIGIN'));
-const ref = project?.match(/^https:\/\/([a-z0-9]+)\.supabase\.co$/)?.[1];
+const hostedV2 = approvedHostedProject(env('SUPABASE_URL'), env('DENO_DEPLOYMENT_ID'));
 const authKey = env('HONGMAO_V2_AI_AUTH_PUBLISHABLE_KEY');
-const databaseUrl = dedicatedDatabaseUrl(env('HONGMAO_V2_AI_DATABASE_URL'), ref);
+const databaseUrl = dedicatedDatabaseUrl(env('HONGMAO_V2_AI_DATABASE_URL'), v2ProjectRef);
 const webhookKey = env('HONGMAO_V2_AI_WEBHOOK_KEY');
 const webhookUrl = env('HONGMAO_V2_AI_WEBHOOK_URL');
 const upstreamMode = env('HONGMAO_V2_AI_UPSTREAM_MODE');
@@ -25,13 +24,12 @@ const configuredOrigins = env('HONGMAO_V2_AI_ALLOWED_ORIGINS').split(',').map(va
 const origins = configuredOrigins.map(parseOrigin).filter((value): value is string => Boolean(value));
 const approvedTestUrl = 'https://darkhong.app.n8n.cloud/webhook-test/hongmao-v2-ai-test';
 
-// Hosted runtimes can inject privileged credentials at project scope.
-// Check presence only; never load their values or allow an override.
-const hasBroadCredentials = privilegedEnvironmentNames.some(name => Deno.env.has(name));
+// Platform defaults are accepted only within the dedicated V2 project.
+// Auth and database access never read or use the injected privileged credentials.
 const config = {
   origins,
-  enabled: !hasBroadCredentials && env('HONGMAO_V2_AI_ENABLED') === 'true' &&
-    Boolean(ref && databaseUrl && /^sb_publishable_[\w-]+$/.test(authKey)) &&
+  enabled: hostedV2 && env('HONGMAO_V2_AI_ENABLED') === 'true' &&
+    Boolean(databaseUrl && /^sb_publishable_[\w-]+$/.test(authKey)) &&
     /^[A-Za-z0-9_-]{16,256}$/.test(webhookKey) && webhookUrl === approvedTestUrl &&
     ['test', 'gemini-test'].includes(upstreamMode) &&
     origins.length > 0 && origins.length === configuredOrigins.length,
@@ -49,7 +47,7 @@ const sql = config.enabled && databaseUrl ? postgres(databaseUrl, {
 type Identity = { userId: string; sessionId: string };
 
 async function identify(token: string): Promise<Identity | null> {
-  const reply = await fetch(project + '/auth/v1/user', {
+  const reply = await fetch(v2ProjectOrigin + '/auth/v1/user', {
     headers: { apikey: authKey, Authorization: 'Bearer ' + token },
     redirect: 'error', signal: AbortSignal.timeout(3000)
   });

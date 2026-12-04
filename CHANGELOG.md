@@ -1,5 +1,11 @@
 # 版本變更紀錄
 
+## V2.0 獨立 Supabase hosted Edge 部署準備（T07-C.3e）
+
+- Edge 與前端測試端點限定獨立 V2 專案 `fmaucoicgolaiwojdiiz`，維持預設停用、現有 API 契約及展示隔離。
+- 私有 SQL 布林驗證函式保留 Auth 工作階段查驗，無需變更 Auth 授權或 RLS。私有資料表自行啟用 RLS，無公開 Data API 權限。
+- 更新部署前檢查、migration、回滾及 Dashboard 手冊，新增部署後唯讀檢查。Node、Deno、PGlite 及四尺寸 Chromium 回歸通過。保留 V1、T07-D／D.1，無遠端部署或真實 AI 啟用。
+
 ## V2.0 跨組營運及排班入口（T07-D.1，2026-12-04）
 
 - 展示店長可在新分頁開啟組員確認的營運與排班管理網站，店員保留待確認入口並無全體薪資連結。

@@ -18,7 +18,8 @@
 | T07-C.3 AI 中介層及 Gemini 測試準備 | 本地驗證完成，未啟用 | Edge Function、展示資料契約、伺服器角色及入場控制、前端測試／備援模式。 |
 | T07-C.3c 非空補貨測試 | 負責人確認完成 | n8n 回 HTTP 200，Gemini 辨識既有補貨申請並避免重複叫貨。 |
 | T07-C.3d 共用 Supabase 邏輯隔離 | 隔離設計完成，遠端部署受阻 | 評估共用 Auth／DB；預設 hosted 專案級密鑰注入不符合 V2 執行隔離。 |
-| T07-C.3e～g | 等待安全執行環境確認 | 不啟用共用專案 hosted Edge Function。 |
+| T07-C.3e 獨立 Supabase 託管方案 | 程式、手冊與本機驗證完成 | 只允許 `fmaucoicgolaiwojdiiz`，待專案負責人手動執行遠端 preflight 及停用部署。 |
+| T07-C.3f～g | 待隔離部署與實際驗收 | V2 Auth、DB TLS/pooler、n8n 與受控前端接入均待驗證。 |
 | T07-D 企業情境體驗 | 初步驗收通過，已推送 `53f464e` | 四情境、分頁隔離、即時差異與一鍵重置；真實 AI 維持關閉。 |
 | T07-D.1 跨組營運及排班入口 | 本機完成，待驗收 | 只在展示店長介面顯示經組員確認的新分頁連結，與 V2 本機情境隔離。 |
 
@@ -342,3 +343,13 @@ T02 建立清單並執行靜態核對。下列互動案例留待瀏覽器回歸�
 - 展示店長的「組員開發系統」提供核准的營運儀表板與排班管理系統網址，使用新分頁及 `noopener noreferrer`。排班入口包含完整人事薪資範圍。展示店員維持待確認提示，不顯示這兩個網址的連結；切換介面或登出會移除店長外連。這是展示介面分流，外站網址仍可獨立開啟，無正式身分或權限驗證。
 - 外部共用展示資料與 V2 本機獨立情境分開。V2 重置不會觸發外站請求。原本機排班、庫存、補貨、營運及四個情境都保留。
 - Chromium 在 1440×900、768×1024、390×844、320×740 通過兩個核准目的地、新分頁、無 opener／referrer、角色切換、登出移除連結及重置不觸發外部請求。新分頁以本機回應攔截，未連線外站。四個情境、排班、庫存、補貨、訂單、預約及分析回歸通過。
+
+
+## T07-C.3e 獨立 Supabase hosted Edge
+
+- 專案負責人已建立獨立 `hongmao-coffee-v2`（`fmaucoicgolaiwojdiiz`），並確認 Data API 開啟、自動授予新資料表 API 權限關閉、public 新表自動 RLS 開啟、無 GitHub 自動部署。本次未連線確認遠端。
+- Hosted Edge 同時核對 `SUPABASE_URL` 和 `DENO_DEPLOYMENT_ID`。前端限同一 V2 Edge endpoint，端點空值與 CSP 維持。資料庫使用專用 NOLOGIN runtime，拒用平台預設高權限憑證；API 契約、CORS、每會話 6 次／分鐘與單筆並行、去重、展示限定及數值一致性沿用既有實作。
+- migration 的兩張表在私有 schema 顯式啟用 RLS，不使用 Data API。私有的布林驗證函式沿用部署者已有的 Auth 可見性，保留會話到期／撤銷與停權查驗。未新增 Auth grant 或政策。若部署者看不到 Auth 工作階段或已有權限衝突，preflight 要求停止，migration 亦會拒絕。
+- 交付 `AI_EDGE_SETUP.md`、部署前及部署後唯讀 SQL、單檔 migration、精確回滾 SQL、完整 Edge Function 來源與 Dashboard 單檔。C.3d 共用 hosted 封鎖結論維持；C.3c 非空補貨既有驗收保留，開關預設停用。
+- 本機驗證：10 項 Node 測試、Deno 型別檢查與離線入口替身、PGlite 部署／回滾及 ACL/RLS 測試。Chromium 1440×900、768×1024、390×844、320×740 通過 AI 展示與備援、四個企業情境、重置、角色切換及組員外站入口攔截。無正式網路操作。
+- 下一步由負責人確認 V2 Dashboard 設定、執行唯讀檢查及停用部署。實際 hosted 注入、部署角色 Auth 可見性、V2 Auth、TLS／連線池、n8n／Gemini、展覽前端的真實工作階段仍待在隔離驗收中確認。

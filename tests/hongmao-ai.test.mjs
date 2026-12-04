@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import test from 'node:test';
 import { createHandler } from '../supabase/functions/hongmao-v2-ai/handler.mjs';
-import { dedicatedDatabaseUrl, privilegedEnvironmentNames } from '../supabase/functions/hongmao-v2-ai/isolation.mjs';
+import { approvedHostedProject, dedicatedDatabaseUrl, v2ProjectOrigin, v2ProjectRef } from '../supabase/functions/hongmao-v2-ai/isolation.mjs';
 
 const apiDoc = await readFile(new URL('../AI_API.md', import.meta.url), 'utf8');
 const [example, reply] = [...apiDoc.matchAll(/```json\n([\s\S]*?)\n```/g)].map(match => JSON.parse(match[1]));
@@ -182,6 +182,19 @@ test('V2 connection accepts only a scoped role on the same project without DSN o
     pooled.replace('6543', '5432'), direct + '?sslmode=disable', direct.replace('supabase.co', 'example.org')]) {
     assert.equal(dedicatedDatabaseUrl(invalid, 'example'), null);
   }
-  assert.ok(privilegedEnvironmentNames.includes('SUPABASE_SERVICE_ROLE_KEY'));
-  assert.ok(privilegedEnvironmentNames.includes('SUPABASE_DB_URL'));
+});
+
+test('hosted Edge and its deployment ID must both belong to the dedicated V2 project', () => {
+  const deployment = v2ProjectRef + '_00000000-0000-0000-0000-000000000001_1';
+  assert.equal(approvedHostedProject(v2ProjectOrigin, deployment), true);
+  for (const [origin, id] of [
+    ['https://other.supabase.co', deployment],
+    [v2ProjectOrigin + '.example.test', deployment],
+    [v2ProjectOrigin + '/', deployment],
+    [v2ProjectOrigin, deployment.replace(v2ProjectRef, 'other')],
+    [v2ProjectOrigin, deployment.replace(v2ProjectRef, v2ProjectRef + 'x')],
+    [v2ProjectOrigin, v2ProjectRef + '__1'],
+    [v2ProjectOrigin, deployment + '_extra'],
+    [v2ProjectOrigin, '']
+  ]) assert.equal(approvedHostedProject(origin, id), false);
 });

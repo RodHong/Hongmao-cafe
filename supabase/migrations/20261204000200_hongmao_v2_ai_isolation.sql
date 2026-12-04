@@ -1,6 +1,8 @@
--- Apply this file alone from an authorized database-owner session.
+-- V2 project fmaucoicgolaiwojdiiz only. Confirm the Dashboard project ref before pasting.
 begin;
 set local lock_timeout = '3s';
+-- Keep the non-superuser creator's implicit ADMIN membership without INHERIT/SET.
+set local createrole_self_grant = '';
 
 do $$
 begin
@@ -9,23 +11,43 @@ begin
         where n.nspname = 'public' and p.proname in ('hongmao_ai_claim', 'hongmao_ai_complete')) then
     raise exception 'Legacy AI objects exist; stop and review separately';
   end if;
+  if not pg_catalog.has_schema_privilege(current_user, 'auth', 'USAGE')
+      or pg_catalog.row_security_active('auth.sessions'::pg_catalog.regclass)
+      or pg_catalog.row_security_active('auth.users'::pg_catalog.regclass)
+      or not pg_catalog.has_column_privilege(current_user, 'auth.sessions', 'id', 'SELECT')
+      or not pg_catalog.has_column_privilege(current_user, 'auth.sessions', 'user_id', 'SELECT')
+      or not pg_catalog.has_column_privilege(current_user, 'auth.sessions', 'not_after', 'SELECT')
+      or not pg_catalog.has_column_privilege(current_user, 'auth.users', 'id', 'SELECT')
+      or not pg_catalog.has_column_privilege(current_user, 'auth.users', 'banned_until', 'SELECT') then
+    raise exception 'The deployer lacks existing Auth verification access; no Auth permissions will be changed';
+  end if;
 end;
 $$;
 
 -- Fresh names are deliberate. Duplicate objects abort rather than being adopted.
 create role hongmao_v2_ai_owner nologin noinherit nosuperuser nocreatedb nocreaterole noreplication nobypassrls;
 create role hongmao_v2_ai_runtime nologin noinherit nosuperuser nocreatedb nocreaterole noreplication nobypassrls connection limit 4;
-grant hongmao_v2_ai_owner to current_user with admin true, inherit false, set true;
-create schema hongmao_v2_ai_private authorization hongmao_v2_ai_owner;
-
--- New grants, to the V2 NOLOGIN owner only. No existing Auth ACL or RLS rule is removed.
-grant usage on schema auth to hongmao_v2_ai_owner;
-grant select (id, user_id, not_after) on auth.sessions to hongmao_v2_ai_owner;
-grant select (id, banned_until) on auth.users to hongmao_v2_ai_owner;
-
-set local role hongmao_v2_ai_owner;
+grant hongmao_v2_ai_owner to current_user with admin false, inherit false, set true granted by current_user;
+create schema hongmao_v2_ai_private;
 revoke all on schema hongmao_v2_ai_private from public, anon, authenticated, service_role;
 
+-- Authenticate a specific UUID pair with the deployer's existing Auth
+-- visibility. Only the V2 owner can call this fixed boolean predicate.
+create function hongmao_v2_ai_private.active_auth_session(p_user uuid, p_session uuid)
+returns boolean language sql security definer set search_path = '' as $$
+  select session_user = 'hongmao_v2_ai_runtime' and exists (
+    select 1 from auth.sessions s join auth.users u on u.id = s.user_id
+    where s.id = p_session and s.user_id = p_user
+      and (s.not_after is null or s.not_after > pg_catalog.clock_timestamp())
+      and (u.banned_until is null or u.banned_until <= pg_catalog.clock_timestamp())
+  );
+$$;
+revoke all on function hongmao_v2_ai_private.active_auth_session(uuid, uuid)
+  from public, anon, authenticated, service_role, hongmao_v2_ai_runtime;
+grant execute on function hongmao_v2_ai_private.active_auth_session(uuid, uuid) to hongmao_v2_ai_owner;
+alter schema hongmao_v2_ai_private owner to hongmao_v2_ai_owner;
+
+set local role hongmao_v2_ai_owner;
 create table hongmao_v2_ai_private.manager_allowlist (
   user_id uuid primary key,
   enabled boolean not null default false
@@ -60,13 +82,8 @@ begin
   checked_at := pg_catalog.clock_timestamp();
 
   if not exists (
-    select 1 from auth.sessions s
-    join auth.users u on u.id = s.user_id
-    join hongmao_v2_ai_private.manager_allowlist m on m.user_id = u.id and m.enabled
-    where s.id = p_session and s.user_id = p_user
-      and (s.not_after is null or s.not_after > checked_at)
-      and (u.banned_until is null or u.banned_until <= checked_at)
-  ) then return 'unauthorized'; end if;
+    select 1 from hongmao_v2_ai_private.manager_allowlist m where m.user_id = p_user and m.enabled
+  ) or not coalesce(hongmao_v2_ai_private.active_auth_session(p_user, p_session), false) then return 'unauthorized'; end if;
 
   if exists (select 1 from hongmao_v2_ai_private.admission_requests where session_id = p_session and request_id = p_request)
     then return 'duplicate'; end if;
@@ -142,7 +159,11 @@ returns boolean language sql stable set search_path = '' as $$
     );
 $$;
 
-revoke all on all functions in schema hongmao_v2_ai_private from public, anon, authenticated, service_role;
+revoke all on function
+  hongmao_v2_ai_private.claim(uuid, uuid, text),
+  hongmao_v2_ai_private.complete(uuid, uuid, text),
+  hongmao_v2_ai_private.runtime_isolated()
+  from public, anon, authenticated, service_role, hongmao_v2_ai_runtime;
 grant usage on schema hongmao_v2_ai_private to hongmao_v2_ai_runtime;
 grant execute on function hongmao_v2_ai_private.claim(uuid, uuid, text) to hongmao_v2_ai_runtime;
 grant execute on function hongmao_v2_ai_private.complete(uuid, uuid, text) to hongmao_v2_ai_runtime;
@@ -155,8 +176,6 @@ begin
 end;
 $$;
 reset role;
--- Preserve administrative ability to manage only the two new roles while
--- disabling implicit inheritance and SET ROLE outside an explicit admin task.
-grant hongmao_v2_ai_owner to current_user with admin true, inherit false, set false;
-grant hongmao_v2_ai_runtime to current_user with admin true, inherit false, set false;
+-- Remove only the temporary grant. The implicit ADMIN grant is retained.
+revoke hongmao_v2_ai_owner from current_user granted by current_user;
 commit;

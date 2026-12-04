@@ -1,72 +1,108 @@
-# T07-C.3d Gemini 測試中介層與共用專案審查
+# T07-C.3e 獨立 Supabase 專案部署手冊
 
-## 部署判定
+## 1. 適用範圍
 
-可將既有 `hongmao-coffee-ai` 列為共用 Auth／PostgreSQL 候選，前提是唯讀檢查無衝突、資料庫權限閘門通過，且執行容器只取得 V2 專用憑證。未檢查遠端專案設定，也未執行下列部署步驟。
+本手冊供專案負責人後續在 Supabase Dashboard 手動部署，目標是 `hongmao-coffee-v2`，Project ref **`fmaucoicgolaiwojdiiz`**。每次執行 SQL、設定 Secrets 或部署函式前，都要核對 Dashboard 網址中的 `/project/fmaucoicgolaiwojdiiz/`。SQL Editor 中的資料庫名稱通常是 `postgres`，無法以此區分專案。V1 的 Supabase 專案、正式站及既有部署都不在本手冊的操作範圍。
 
-**現階段不得啟用同專案的 Supabase hosted Edge Function。** Supabase 官方文件列出 hosted Edge 的專案級預設憑證，包括可繞過 RLS 的 `SUPABASE_SERVICE_ROLE_KEY`／`SUPABASE_SECRET_KEYS` 及直接 DB URL。V2 即使不讀取這些值，專案級注入本身仍可能在執行環境遭入侵時擴大到 V1。本版檢出相關環境變數名稱即保持停用，沒有覆寫旗標。也須由管理端審查其他注入的 V1 自訂祕密或共用管理憑證。不要為 V2 移除或輪替 V1 憑證。若無法提供只注入 V2 憑證的執行環境，保持本機展示；可另行評估既有受控 Deno 執行環境連回同一 Supabase 專案，毋須因此新增 Supabase 專案。[Supabase Edge Function Secrets](https://supabase.com/docs/guides/functions/secrets)
+Hosted Edge 只在系統提供的 `SUPABASE_URL` 為 `https://fmaucoicgolaiwojdiiz.supabase.co`，且 `DENO_DEPLOYMENT_ID` 所屬專案也是該 ref 時，才可能啟用。兩項均不可用自訂設定替代。Supabase 預設注入的專案級高權限憑證仍屬 hosted runtime 的信任範圍，程式不讀取或使用其值。只有獨立 V2 專案可接受這個風險。V2 專案只存放隔離測試帳號、展示用中繼資料與 V2 憑證。請勿把 V1、正式通知或其他系統的憑證帶入該專案。[Supabase Edge Function Secrets](https://supabase.com/docs/guides/functions/secrets)
 
-即便 PostgreSQL 帳號被限權，仍共用資料庫服務配額與系統目錄。物件名稱與可見的定義不是祕密隔離邊界。若 V1 在 SQL 定義中嵌入祕密、具有無法接受的共用配額風險，或必須撤銷 V1 既有權限才能通過，停止共用部署。
+## 2. Dashboard 部署前檢查
 
-## 命名與最小權限
+1. 開啟 [V2 Supabase Dashboard](https://supabase.com/dashboard/project/fmaucoicgolaiwojdiiz)。確認 Data API 仍啟用、新表自動授予 API 權限仍關閉、public 新表自動 RLS 仍啟用。確認 Data API 的 **Exposed schemas** 不含 `hongmao_v2_ai_private`。保留既有 API 設定。
+2. 在 **Edge Functions** 與 **Secrets** 檢查 slug `hongmao-v2-ai` 與 `HONGMAO_V2_AI_*` 名稱。若同名物件已存在，停止並核對來源。檢查是否有不屬於 V2 展示的自訂憑證，只看名稱和用途。
+3. 用預定的部署角色，在 **SQL Editor → New query** 貼上完整的 [部署前唯讀 SQL](supabase/review/preflight_hongmao_v2_ai.sql)。首段名稱衝突和末段 PUBLIC 權限檢查都應是零列。Auth 欄位檢查五列均須為 true，管理角色的權限、版本與 Auth 可見性欄位也都須為 true。若介面只顯示一組查詢結果，可分次選取四段 SELECT 查看。這些 SELECT 不會讀取 Auth 人員資料。
+4. 若發現衝突、PUBLIC 讓新角色能存取其他物件，或原部署角色看不到有效 Auth 工作階段，保留停用並回報。禁止藉口部署去關閉 RLS、變更 Auth ACL、授予 BYPASSRLS、擴大 exposed schemas 或使用高權限 DB 連線代替。
 
-| 層級 | V2 名稱與權限 |
+## 3. 一次性資料庫部署
+
+確認步驟 2 通過後，用相同角色在 V2 SQL Editor 貼上完整的 [migration SQL](supabase/migrations/20261204000200_hongmao_v2_ai_isolation.sql)。整份在一個交易內執行。只套用這個檔案。名稱衝突、Auth 可見性不足或 runtime 有未核准的權限時，整筆中止。手動貼 SQL 並不更新 Supabase CLI migration 歷史。請在交接紀錄註明手動套用的 commit，避免日後重複執行。
+
+| 物件 | 權限及用途 |
 | --- | --- |
-| Function | `hongmao-v2-ai`，只接受核准的 HTTPS 來源與展示快照，預設停用。 |
-| 私有 schema | `hongmao_v2_ai_private`。不加入 PostgREST 暴露 schema，沒有 public RPC。 |
-| 資料表 | `manager_allowlist` 與 `admission_requests` 均位於此 schema，啟用 RLS，無公開政策。只存 V2 授權 ID、入場／完成時間等中繼資料。 |
-| SQL 函式 | 同 schema 的 `claim(uuid,uuid,text)`、`complete(uuid,uuid,text)` 只授權 V2 runtime；`runtime_isolated()` 是私有檢查。 |
-| V2 runtime | `hongmao_v2_ai_runtime` 只有 V2 schema USAGE 及兩個入場函式 EXECUTE。預設 NOLOGIN，無繼承、建角色、建資料庫、BYPASSRLS 或 V2 表直接存取。 |
-| V2 owner | `hongmao_v2_ai_owner` 為 NOLOGIN。擁有 V2 物件，僅獲 `auth.sessions` 的 `id,user_id,not_after` 與 `auth.users` 的 `id,banned_until` 欄位讀權。 |
-| 自訂變數 | 全部使用 `HONGMAO_V2_AI_` 前綴，舊變數不讀取、不覆蓋。 |
+| `hongmao_v2_ai_private.manager_allowlist`、`admission_requests` | 私有 schema、明確啟用 RLS、無對外政策。分別存測試帳號 UUID 與入場中繼資料。 |
+| `hongmao_v2_ai_owner` | NOLOGIN。擁有私有 schema、表及入場函式。獲一個私有布林 Auth 檢查函式的 EXECUTE，無新增 Auth 表權限。 |
+| `active_auth_session(uuid,uuid)` | 部署者擁有的固定 SQL 函式，沿用部署者已有的 Auth 可見性。只供 V2 owner 核對指定使用者、工作階段、到期與停權狀態。固定 search_path、無動態 SQL、無資料列回傳。 |
+| `hongmao_v2_ai_runtime` | 預設 NOLOGIN。只獲私有 schema USAGE 及 `claim`／`complete` EXECUTE。無角色繼承、Auth 或 V2 表讀寫、建角色、建資料庫或 BYPASSRLS。 |
+| Data API | 無公開 RPC。新物件顯式撤去 PUBLIC、anon、authenticated、service_role 權限。RLS 由 migration 自行啟用，不依賴 public 自動 RLS 或自動 grants。 |
 
-共用 Auth 只提供身份。函式以專案公用 publishable key 驗證登入者 JWT，SQL 逐筆核對同一 Auth 使用者、仍有效的會話及 V2 私有允許清單。V1 的店長角色或使用者 metadata 不足以授權 V2，也不需要修改任何 Auth 全域設定。原部署管理員保留對兩個新角色的 ADMIN 能力，平時不繼承也不能直接 SET ROLE；需要維護時才暫時授權後復原。SQL 連線驗證 `current_user` 和 `session_user` 都是專用 runtime，使用 TLS 驗證伺服器、參數化查詢及交易內 statement timeout。程式不保管共用 Service Role 憑證。
+套用後，在 SQL Editor 貼上 [部署後唯讀檢查 SQL](supabase/review/verify_hongmao_v2_ai.sql)。兩張表須啟用 RLS，兩個角色均應不可登入且無額外旗標，三種 API 角色均應無 schema 存取，runtime 只能執行 `claim`／`complete`，V2 owner 則有 `active_auth_session` 執行權。若其他 migration 曾被部署，先比對本手冊列出的物件和版本，避免用新腳本覆蓋既有物件。
 
-`NOINHERIT` 不會移除 `PUBLIC` 授權。migration 在同一交易內檢查新 runtime 是否仍可透過有效權限存取非 V2 資料表、欄位、序列或執行函式，以及角色成員資格、建 schema／資料庫物件權限等。偵測到越界即整筆回滾；每筆 claim 再查權限漂移。此檢查不會撤銷任何既有 V1 權限。
+## 4. 部署 Edge Function，保持停用
 
-保留此前限制：確切來源 CORS、不帶 Cookie、靜態頁 CSP 仍 `connect-src 'none'`、服務端欄位白名單、問題最多 300 字、每會話滾動 60 秒最多 6 次與同時 1 次、requestId 去重。上游逾時 25 秒且不重試，不確定上游結束時保留鎖。僅允許本機虛構快照與指定 n8n 測試 Webhook，禁止正式模型資料與業務異動。
+1. 在 **Edge Functions → Secrets** 先設定 `HONGMAO_V2_AI_ENABLED=false` 和 `HONGMAO_V2_AI_ACCEPT_REPLENISHMENTS=false`。可在沒有 DB 密碼或 n8n 金鑰的情況下部署停用版本。
+2. 在 **Edge Functions → Deploy a new function → Via Editor** 建立 slug `hongmao-v2-ai`，以交付包中單一檔案 `edge-dashboard/index.mjs` 的完整內容取代編輯器預設 `index.ts`。該檔由以下四個原始檔打包，保留固定版本的 PostgreSQL 套件匯入。部署後在該函式的 **Details** 關閉舊版 **Verify JWT with legacy secret** 閘道檢查，使應用自己的精確 CORS 預檢及 Auth 驗證能執行。正式 AI 開關此時仍為 false。JWT 由函式呼叫指定 V2 Auth 的 `/auth/v1/user` 驗證，隨後再驗證角色與工作階段。[Supabase Dashboard 部署說明](https://supabase.com/docs/guides/functions/quickstart-dashboard)
+3. CLI 可作為 Dashboard 編輯器的替代部署方式。在專案 repo 根目錄，以已獲授權的 Supabase CLI 執行下方單一函式部署指令，核對目標 ref。下載交付包時，將四個來源檔一起保留在原路徑。兩種部署方式擇一。
 
-## V2 專用環境設定
+```sh
+supabase functions deploy hongmao-v2-ai --project-ref fmaucoicgolaiwojdiiz --no-verify-jwt
+```
 
-| 名稱 | 用途 |
+| 完整來源檔 | 用途 |
 | --- | --- |
-| `HONGMAO_V2_AI_AUTH_ORIGIN` | 既有共用專案的 `https://<ref>.supabase.co`。 |
-| `HONGMAO_V2_AI_AUTH_PUBLISHABLE_KEY` | 同專案公用 `sb_publishable_…` key，僅供 Auth 呼叫。 |
-| `HONGMAO_V2_AI_DATABASE_URL` | V2 runtime 專用 PostgreSQL 密碼連線。只接受同專案 direct host、5432 與專用角色，或 Supavisor transaction pooler、6543 與 `hongmao_v2_ai_runtime.<ref>`。不接受可修改連線行為的 URL query 參數。 |
-| `HONGMAO_V2_AI_ALLOWED_ORIGINS` | 明確的受控測試 HTTPS origins，逗號分隔。 |
-| `HONGMAO_V2_AI_WEBHOOK_URL`、`HONGMAO_V2_AI_WEBHOOK_KEY` | 指定 n8n test Webhook URL 與僅服務端持有的 header key。 |
-| `HONGMAO_V2_AI_UPSTREAM_MODE` | 核對 n8n Schema v1 的 `test` 或 `gemini-test`。 |
-| `HONGMAO_V2_AI_ACCEPT_REPLENISHMENTS` | 預設關閉。C.3c 已由負責人確認 HTTP 200；仍需在核准的 V2 執行環境驗收後才允許非空。 |
-| `HONGMAO_V2_AI_ENABLED` | 預設關閉，任何安全條件不符皆保持停用。 |
+| [index.ts](supabase/functions/hongmao-v2-ai/index.ts) | Hosted 專案、Auth、TLS PostgreSQL 及 n8n 流量。 |
+| [isolation.mjs](supabase/functions/hongmao-v2-ai/isolation.mjs) | 專案與專用 DB 連線格式檢查。 |
+| [handler.mjs](supabase/functions/hongmao-v2-ai/handler.mjs) | CORS、逾時、入場限制、上游請求及錯誤。 |
+| [contract.mjs](supabase/functions/hongmao-v2-ai/contract.mjs) | Schema v1、匿名展示資料白名單、數值核算。 |
 
-## 部署前唯讀檢查與部署 SQL
+從來源重製 Dashboard 檔案（Deno 2.9）：
 
-1. 以計畫中的部署管理帳號，在 SQL Editor 執行 `supabase/review/preflight_hongmao_v2_ai.sql`。它使用 READ ONLY transaction，只列名稱、欄位及 ACL 中繼資料。先確認衝突表空白、PostgreSQL 16 以上、所需 Auth 欄位和 grant option 都存在、PUBLIC 越界表空白。若舊 `hongmao_ai_private` 或 `public.hongmao_ai_*` 存在，不取用或清掉它。另在 Dashboard 唯讀確認舊／新 Edge Function slug 與自訂變數名稱，不查看或複製既有祕密值。如果已有 `hongmao-v2-ai` 或同名 V2 環境變數，停止並核對來源。
-2. 確認能提供不注入共用高權限憑證的執行環境後，才單獨套用 `supabase/migrations/20261204000200_hongmao_v2_ai_isolation.sql`。不要使用會一併套用其他 migration 的部署方式。若 Supabase 管理帳號無法對上述 Auth 欄位授權，或 Auth RLS 使新 owner 查不到正確會話，停止。不得使用 Service Role、BYPASSRLS 或改 V1 政策解決。
-3. 部署後先以受控管理帳號維護 V2 白名單。只填已確認的 Auth UUID；不修改 Auth 使用者角色或全域設定。用以下限縮的管理交易，實際 UUID 不寫入 Git。
+```sh
+deno bundle --platform deno --external 'npm:postgres@3.4.7' --no-lock   --output ./edge-dashboard.mjs supabase/functions/hongmao-v2-ai/index.ts
+```
+
+## 5. Secrets 與後續分階段驗收
+
+| 名稱 | 值或用途 |
+| --- | --- |
+| `SUPABASE_URL`、`DENO_DEPLOYMENT_ID` | Supabase 自動設定，勿建立同名自訂值。 |
+| `HONGMAO_V2_AI_ENABLED` | `false`。只有在後續隔離串接驗收獲核准時才可暫時設為 `true`。 |
+| `HONGMAO_V2_AI_ACCEPT_REPLENISHMENTS` | `false`。非空補貨狀態已通過 C.3c n8n 測試，仍須在 V2 全鏈路驗收後才能開啟。 |
+| `HONGMAO_V2_AI_AUTH_PUBLISHABLE_KEY` | V2 的 Publishable Key，格式 `sb_publishable_…`。於 Dashboard 取得，不用 legacy anon JWT 或 service role。 |
+| `HONGMAO_V2_AI_DATABASE_URL` | 儲存專用 runtime DSN。Direct 範例 `postgresql://hongmao_v2_ai_runtime:<encoded-password>@db.fmaucoicgolaiwojdiiz.supabase.co:5432/postgres`。Transaction pooler 範例 `postgresql://hongmao_v2_ai_runtime.fmaucoicgolaiwojdiiz:<encoded-password>@<V2-region-host>.pooler.supabase.com:6543/postgres`。請用 Dashboard **Connect** 提供的實際 V2 host。密碼需 URL 編碼，不加 URL query。TLS 必須驗證伺服器憑證。 |
+| `HONGMAO_V2_AI_ALLOWED_ORIGINS` | 明確核准的 HTTPS 測試 origin，逗號分隔，不帶路徑、尾斜線或萬用字元。 |
+| `HONGMAO_V2_AI_WEBHOOK_URL` | `https://darkhong.app.n8n.cloud/webhook-test/hongmao-v2-ai-test`。 |
+| `HONGMAO_V2_AI_WEBHOOK_KEY` | 專案負責人在 Dashboard Secrets 設定，作為服務端 `X-Hongmao-AI-Key`。16–256 字元，只收英數、底線與連字號。勿放入 SQL Editor、原始碼或對話。 |
+| `HONGMAO_V2_AI_UPSTREAM_MODE` | 以 n8n Schema v1 實際模式為準，只接受 `test` 或 `gemini-test`。 |
+
+未列出的 Supabase 內建服務角色金鑰與管理連線只保留給平台管理用途。移除舊草案的 `HONGMAO_V2_AI_AUTH_ORIGIN` 設定需求，Auth 來源固定於 V2 專案。
+
+**停用部署驗收。** 只設定核准的測試 origin，`HONGMAO_V2_AI_ENABLED` 維持 false。用同一 origin 發送 POST 應得 503 `UNAVAILABLE`，不需要真實 JWT 或 n8n 聆聽。非核准 origin 須得 403 且沒有 `Access-Control-Allow-Origin`。允許來源的合法預檢應得 204。OPTIONS 只驗證 CORS，不能進入 AI 工作流。
+
+以下指令僅供停用部署完成後驗收。將 `origin` 換成已列入 Secrets 的受控頁面來源。
+
+```sh
+origin=https://v2-test.example.org
+edge=https://fmaucoicgolaiwojdiiz.supabase.co/functions/v1/hongmao-v2-ai
+curl -i -X OPTIONS "$edge" -H "Origin: $origin" -H 'Access-Control-Request-Method: POST'
+curl -i -X POST "$edge" -H "Origin: $origin" -H 'Content-Type: application/json' -d '{}'
+curl -i -X POST "$edge" -H 'Origin: https://blocked.example.org' -H 'Content-Type: application/json' -d '{}'
+```
+
+**後續驗收階段才可建測試身分及 DB 登入。** 從 V2 Dashboard **Authentication → Users** 建立受控測試帳號，使用已核准的私有聯絡方式。切勿把展示角色、網址參數或帳號 metadata 當成授權。以原部署角色在 SQL Editor 執行下列交易，UUID 改成核准的 V2 Auth UUID。
 
 ```sql
 begin;
-grant hongmao_v2_ai_owner to current_user with admin true, inherit false, set true;
+grant hongmao_v2_ai_owner to current_user with admin false, inherit false, set true granted by current_user;
 set local role hongmao_v2_ai_owner;
 insert into hongmao_v2_ai_private.manager_allowlist (user_id, enabled)
-values ('<核准的測試 Auth UUID>'::uuid, true);
+values ('<核准的 V2 Auth UUID>'::uuid, true);
 reset role;
-grant hongmao_v2_ai_owner to current_user with admin true, inherit false, set false;
+revoke hongmao_v2_ai_owner from current_user granted by current_user;
 commit;
 ```
 
-4. 僅在上述條件通過後，用不回顯密碼的管理工具設定 runtime 專用密碼（例如受控 psql 的 `\password hongmao_v2_ai_runtime`），再 `ALTER ROLE hongmao_v2_ai_runtime LOGIN`。專用 DSN 只放在 V2 執行環境的祕密管理器。逐項驗證實際 Auth JWT、會話撤銷、V1 不可存取、授權店長、限流與重播。不得降低 TLS 驗證或對共用託管環境繞過憑證閘門。
-5. 跨系統驗收完成才考慮在隔離環境設定 `HONGMAO_V2_AI_ENABLED`，由負責人手動開始 n8n 測試監聽。前端 `aiConfig` 和 CSP 只在另獲核准的測試頁設定精確 origin。未通過一步即維持停用。
+由負責人用可信的交互式 `psql` 連到 V2 並以 `\password hongmao_v2_ai_runtime` 設定不回顯的專用密碼，再執行 `alter role hongmao_v2_ai_runtime login;`。不要把密碼貼進 SQL Editor 查詢紀錄。只將 DSN 放到本 V2 專案的 Dashboard Secrets。核對 DB 的 `session_user` 與 `current_user` 均為專用 runtime、TLS 可信、Auth JWT 與工作階段撤銷均可驗證，才進行下一步。若 Dashboard 帳戶不能安全設定 runtime 密碼或 pooler 驗證失敗，保持停用。
 
-## 精確回滾
+**另行核准全鏈路測試。** 驗收窗口由負責人手動開始 n8n test Webhook 聆聽，再暫開 V2 開關。以隔離快照覆蓋合法店長、未授權帳號、無效／撤銷工作階段、跨專案 JWT、惡意欄位、六次限流、同時一筆、重複 requestId、25 秒逾時及錯誤備援。確認 Gemini 模式標示與數值一致性。測完關閉服務並停止聆聽。上游完成狀態不明時保留入場鎖，確認終止後才以 V2 owner 交易依精確 session、user、request ID 完成紀錄。
 
-1. 將 V2 執行環境的 `HONGMAO_V2_AI_ENABLED` 設為 false，保持測試前端端點空值，停止 V2 的測試監聽。只隔離這個新部署，不操作 V1 的 Functions、環境變數或 Auth。若尚未部署，無遠端物件可回滾。
-2. 以部署帳號執行 `ALTER ROLE hongmao_v2_ai_runtime NOLOGIN PASSWORD NULL;`，停止 V2 程序、排空 V2 pool 並以 `pg_catalog.pg_stat_activity` 的 `usename = 'hongmao_v2_ai_runtime'` 確認無連線。若需要終止，只允許核對過的 V2 PID，禁止終止其他角色的連線。如需保留 V2 入場或授權紀錄，先依核准流程備份。
-3. 在專案中單獨執行 `supabase/review/rollback_hongmao_v2_ai.sql`。交易只移除確切的 V2 函式、兩張表、私有 schema 和兩個 V2 角色，以及專為 V2 owner 新增的 Auth 欄位 grant。無 CASCADE，若有意外相依物件，整筆失敗並保留 V2 資料庫狀態，回報而不是擴大刪除。
-4. 如已建立獨立命名的 `hongmao-v2-ai` 部署，只移除確認屬於本版的部署及 V2 專用 Secrets。再以唯讀查詢比較部署前的 V1 表、RLS、Auth 設定及 Functions 清單。原有 migration 檔已在本分支替換，腳本不修改遠端 migration ledger。
+**網站維持展示模式。** `assets/ai-service.js` 端點保持空值，`staff.html` 維持 `connect-src 'none'`。若後續另獲授權接上受控前端，須先接妥真實 V2 Auth session provider、設定精確的 V2 Edge origin 與測試頁 CSP。展示情境始終只走本機規則式分析。
 
-不確定 n8n 已停止時不釋放入場鎖，確認終止後可在 V2 owner 管理交易依精確 session、user、request ID 更新該筆 V2 入場紀錄，不能清除整批或重播請求。
+## 6. 精確回滾
+
+1. 核對 V2 ref，將 `HONGMAO_V2_AI_ENABLED` 設為 `false`，停止 V2 n8n 測試聆聽，撤下核准測試頁的連線設定。若已授予 runtime 登入，以 V2 部署角色執行 `alter role hongmao_v2_ai_runtime nologin password null;`。
+2. 排空 V2 Edge／pooler 連線。SQL Editor 可執行 `select pid from pg_catalog.pg_stat_activity where usename = 'hongmao_v2_ai_runtime';`，結果應為零列。必要時只處理已逐筆核對的 V2 PID。若 V2 allowlist 或入場資料需保留，按核准流程先備份。
+3. 用原部署角色在 V2 SQL Editor 執行完整的 [精確回滾 SQL](supabase/review/rollback_hongmao_v2_ai.sql)。只移除四個私有函式、兩張表、私有 schema 與兩個 V2 角色，無 CASCADE。若出現不預期的相依關係，交易會整筆失敗，請檢查衝突後再決定處理方式。
+4. 在 V2 Dashboard 移除確認屬於本次部署的 `hongmao-v2-ai` 與本次新增的 `HONGMAO_V2_AI_*` Secrets。只停用本次測試用途所建立的身分，保留其他 Auth 使用者及設定。再次執行部署前唯讀查詢，確認物件、角色均已移除。
 
 ## 補貨申請提供 n8n 的 Schema
 
