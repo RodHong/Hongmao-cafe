@@ -1,0 +1,162 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>烘貓咖啡｜員工平台</title>
+  <link rel="stylesheet" href="./assets/staff.css">
+  <script src="./assets/staff.js" defer></script>
+</head>
+<body>
+  <main class="login" id="login">
+    <section class="login-brand" aria-label="烘貓咖啡品牌">
+      <div class="brand"><span class="brand-mark" aria-hidden="true">烘</span><span>烘貓咖啡<small>HONGMAO CAFÉ</small></span></div>
+      <p>門市營運<br>員工平台</p>
+      <div class="brand-rings" aria-hidden="true"></div>
+    </section>
+    <section class="login-body">
+      <span class="mode">展示模式</span>
+      <h1 id="login-title" tabindex="-1">員工登入</h1>
+      <p class="muted">選擇展示帳號，預覽對應的工作介面。展示資料為虛構，無需輸入帳密。</p>
+      <form id="login-form">
+        <fieldset>
+          <legend>展示帳號</legend>
+          <label class="account-option"><input type="radio" name="role" value="staff" checked><span><strong>林店員</strong><small>店員 · 門市日常作業</small></span></label>
+          <label class="account-option"><input type="radio" name="role" value="manager"><span><strong>陳店長</strong><small>店長 · 管理中心與店員工作台</small></span></label>
+        </fieldset>
+        <button class="primary" type="submit">進入展示平台 <span aria-hidden="true">→</span></button>
+      </form>
+    </section>
+  </main>
+
+  <div class="workspace" id="workspace" hidden>
+    <aside class="sidebar">
+      <div class="brand"><span class="brand-mark" aria-hidden="true">烘</span><span>烘貓咖啡<small>門市營運平台</small></span></div>
+      <button class="mobile-nav-toggle" id="mobile-nav-toggle" type="button" aria-expanded="false" aria-controls="workspace-nav"><span aria-hidden="true">☰</span> 選單</button>
+      <nav id="workspace-nav" aria-label="工作台區段">
+        <a href="#overview"><span aria-hidden="true">▦</span>總覽</a>
+        <a href="#staff-tasks" data-nav="staff"><span aria-hidden="true">☷</span>今日待辦</a>
+        <a href="#staff-tools" data-nav="staff"><span aria-hidden="true">⊞</span>日常作業</a>
+        <a href="#manager-trend" data-nav="manager" hidden><span aria-hidden="true">↗</span>營運趨勢</a>
+        <a href="#manager-brief" data-nav="manager" hidden><span aria-hidden="true">✧</span>每日簡報</a>
+        <a href="#manager-tools" data-nav="manager" hidden><span aria-hidden="true">⊞</span>管理功能</a>
+      </nav>
+    </aside>
+    <div class="workspace-body">
+      <header class="topbar">
+        <div class="top-controls">
+          <span class="mode">展示模式</span>
+          <div class="switcher" id="switcher" role="group" aria-label="切換工作介面" hidden>
+            <button type="button" data-view="staff" aria-pressed="false">店員工作台</button>
+            <button type="button" data-view="manager" aria-pressed="false">店長管理中心</button>
+          </div>
+        </div>
+        <div class="profile">
+          <span class="avatar" id="avatar" aria-hidden="true"></span>
+          <span><strong id="account-name"></strong><small id="account-role"></small></span>
+          <button class="logout" id="logout" type="button">登出</button>
+        </div>
+      </header>
+      <main id="overview">
+        <div class="page-heading">
+          <div><p class="eyebrow">門市營運 / 總覽</p><h1 id="view-title" tabindex="-1"></h1><p class="muted" id="view-description"></p></div>
+          <span class="date">12 月 4 日 · 展示資料</span>
+        </div>
+
+        <div id="staff-panel" hidden>
+          <section class="panel task-panel" id="staff-tasks" aria-labelledby="task-title">
+            <div class="section-heading"><h2 id="task-title">今日工作總覽</h2><span class="tag">展示 · 3 項待辦</span></div>
+            <ul class="tasks task-actions">
+              <li><button class="task-action" type="button" data-module="orders"><span class="task-icon" aria-hidden="true">☷</span><span class="action-copy"><strong>確認新進訂單</strong><small>核對今日取貨時段與訂單資料</small></span><span class="count">4 筆</span><span class="action-arrow" aria-hidden="true">›</span></button></li>
+              <li><button class="task-action" type="button" data-module="messages"><span class="task-icon" aria-hidden="true">✉</span><span class="action-copy"><strong>查看顧客留言</strong><small>確認待回覆的顧客問題</small></span><span class="count">2 則</span><span class="action-arrow" aria-hidden="true">›</span></button></li>
+              <li><button class="task-action" type="button" data-module="stock"><span class="task-icon" aria-hidden="true">▤</span><span class="action-copy"><strong>確認庫存異常</strong><small>核對展示庫存的低存量品項</small></span><span class="count">1 項</span><span class="action-arrow" aria-hidden="true">›</span></button></li>
+            </ul>
+          </section>
+          <section class="module-section" id="staff-tools" aria-labelledby="staff-tools-title">
+            <h2 id="staff-tools-title">日常作業</h2>
+            <p class="muted">可查看示範明細與串接狀態。正式資料尚未接入。</p>
+            <ul class="module-grid">
+              <li><button class="module-action" type="button" data-module="orders"><span class="module-header"><span class="task-icon" aria-hidden="true">☷</span><span class="tag">展示</span></span><strong>訂單處理</strong><small>確認訂單與取貨</small><span class="module-open">查看示範 <span aria-hidden="true">→</span></span></button></li>
+              <li><button class="module-action" type="button" data-module="messages"><span class="module-header"><span class="task-icon" aria-hidden="true">✉</span><span class="tag">展示</span></span><strong>顧客留言管理</strong><small>檢視待回覆問題</small><span class="module-open">查看示範 <span aria-hidden="true">→</span></span></button></li>
+              <li><button class="module-action" type="button" data-module="stock"><span class="module-header"><span class="task-icon" aria-hidden="true">▤</span><span class="tag">展示</span></span><strong>庫存查詢與異常提醒</strong><small>核對低存量品項</small><span class="module-open">查看示範 <span aria-hidden="true">→</span></span></button></li>
+              <li><button class="module-action" type="button" data-module="service"><span class="module-header"><span class="task-icon" aria-hidden="true">⚒</span><span class="tag">既有展示</span></span><strong>維修及保養案件</strong><small>查看案件進度</small><span class="module-open">查看示範 <span aria-hidden="true">→</span></span></button></li>
+              <li><button class="module-action" type="button" data-module="bookings"><span class="module-header"><span class="task-icon" aria-hidden="true">▦</span><span class="tag">既有展示</span></span><strong>顧客預約查詢</strong><small>核對保養預約時段</small><span class="module-open">查看示範 <span aria-hidden="true">→</span></span></button></li>
+              <li><button class="module-action" type="button" data-module="shift"><span class="module-header"><span class="task-icon" aria-hidden="true">◷</span><span class="tag">展示</span></span><strong>個人班表</strong><small>查看個人出勤時段</small><span class="module-open">查看示範 <span aria-hidden="true">→</span></span></button></li>
+            </ul>
+          </section>
+        </div>
+
+        <div id="manager-panel" hidden>
+          <section aria-labelledby="kpi-title">
+            <div class="section-heading manager-heading"><h2 id="kpi-title">今日營運指標</h2><span class="tag">展示數據</span></div>
+            <div class="metrics manager-metrics" id="manager-kpis"></div>
+          </section>
+          <div class="manager-grid">
+            <section class="panel chart-panel" id="manager-trend" aria-labelledby="chart-title">
+              <div class="section-heading"><h2 id="chart-title">近七日營運趨勢</h2><span class="tag">11/28–12/04</span></div>
+              <div class="switcher chart-switcher" role="group" aria-label="選擇分析指標">
+                <button type="button" data-series="revenue" aria-pressed="true">營收</button>
+                <button type="button" data-series="orders" aria-pressed="false">訂單</button>
+                <button type="button" data-series="stock" aria-pressed="false">庫存異常</button>
+              </div>
+              <ol class="bars" id="manager-bars" aria-label="近七日展示數據"></ol>
+              <p class="chart-readout" id="chart-readout" role="status"></p>
+            </section>
+            <section class="panel brief-panel" id="manager-brief" aria-labelledby="brief-title">
+              <div class="section-heading"><h2 id="brief-title">AI 店長每日簡報</h2><span class="tag">固定示範</span></div>
+              <dl class="brief-list">
+                <div><dt>營運摘要</dt><dd>展示門市 28 筆訂單，營收 NT$8,400。</dd></div>
+                <div><dt>異常事項</dt><dd>4 筆訂單待確認，優先核對取貨時段。</dd></div>
+                <div><dt>人力及庫存風險</dt><dd>午間取貨集中，且有 1 項庫存低於展示水位。</dd></div>
+                <div><dt>改善建議</dt><dd>先確認午間支援人力，再核對低存量品項。</dd></div>
+              </dl>
+              <details class="legacy-brief">
+                <summary>查看 V1 固定簡報</summary>
+                <p class="legacy-brief-copy">☕ 今日營運摘要
+示範門市有一件維修急件及一則待確認留言。
+
+🔴 優先處理事項
+優先聯繫急件客戶，確認安全狀況並安排維修。
+
+🟡 客服與售後追蹤
+確認留言處理進度，補齊缺漏的保養日期。
+
+🟢 目前正常項目
+示範情境暫無到期未提醒的保養案件。
+
+💡 AI 店長行動建議
+1. 指派急件負責人。
+2. 核對留言狀態。
+3. 補齊保養資料。</p>
+              </details>
+            </section>
+          </div>
+          <section class="module-section" id="manager-tools" aria-labelledby="manager-tools-title">
+            <h2 id="manager-tools-title">管理功能</h2>
+            <p class="muted">查看示範與正式接入條件。</p>
+            <ul class="module-grid manager-module-grid">
+              <li><button class="module-action" type="button" data-management="payroll"><span class="task-icon" aria-hidden="true">▦</span><strong>智慧排班與薪資</strong><small>查看人力與班次示例</small><span class="module-open">查看示範 →</span></button></li>
+              <li><button class="module-action" type="button" data-management="stock"><span class="task-icon" aria-hidden="true">▤</span><strong>智慧庫存及叫貨</strong><small>查看低庫存與補貨示例</small><span class="module-open">查看示範 →</span></button></li>
+              <li><button class="module-action" type="button" data-management="customers"><span class="task-icon" aria-hidden="true">☷</span><strong>顧客管理</strong><small>查看待跟進事項示例</small><span class="module-open">查看示範 →</span></button></li>
+              <li><button class="module-action" type="button" data-management="service"><span class="task-icon" aria-hidden="true">⚒</span><strong>維修保養管理</strong><small>開啟既有售後展示</small><span class="module-open">查看展示 →</span></button></li>
+              <li><button class="module-action" type="button" data-management="settings"><span class="task-icon" aria-hidden="true">⚙</span><strong>管理設定</strong><small>查看角色與門市設定示例</small><span class="module-open">查看示範 →</span></button></li>
+            </ul>
+          </section>
+        </div>
+      </main>
+    </div>
+  </div>
+  <dialog class="module-dialog" id="module-dialog" aria-labelledby="module-title">
+    <form method="dialog">
+      <div class="section-heading">
+        <span class="mode">展示模式</span>
+        <button class="logout" type="submit" autofocus>關閉</button>
+      </div>
+      <h2 id="module-title"></h2>
+      <dl class="module-sample" id="module-sample"></dl>
+      <iframe class="service-preview" id="service-preview" title="既有售後展示查詢" sandbox="allow-scripts" hidden></iframe>
+      <p class="integration-note"><strong>待整合</strong><span id="module-integration"></span></p>
+    </form>
+  </dialog>
+</body>
+</html>
