@@ -4,6 +4,9 @@ const demoDates = ['2026-11-28', '2026-11-29', '2026-11-30', '2026-12-01', '2026
 const demoDate = demoDates.at(-1);
 const demoKey = 'hongmao.exhibition.operations.v1';
 const demoEvent = 'hongmao-demo-change';
+const demoResetEvent = 'hongmao-demo-reset';
+const scenarioKey = 'hongmao.exhibition.scenario-session.v1';
+let scenarioContext = null;
 
 function initialDemoData() {
   const products = [
@@ -70,37 +73,65 @@ const demoCollections = Object.keys(initialDemoData());
 // The adapter only accepts local demonstration records.
 const demoStorage = {
   read() {
-    const saved = localStorage.getItem(demoKey);
+    const saved = scenarioContext ? sessionStorage.getItem(scenarioKey) : localStorage.getItem(demoKey);
+    if (scenarioContext && !saved) throw new Error('情境資料已結束，請返回展覽首頁重新開始。');
     if (!saved) return { data: initialDemoData(), updatedAt: null };
     const data = JSON.parse(saved);
     if (!data || !demoCollections.every(key => Array.isArray(data[key]))) {
       throw new Error('本機展示資料格式異常，請由店長重置。');
     }
-    const { updatedAt, ...records } = data;
+    const { updatedAt, scenarioId, ...records } = data;
+    if (scenarioContext && scenarioId !== scenarioContext.id) throw new Error('情境資料已變更，請重新開始。');
     return { data: records, updatedAt: typeof updatedAt === 'string' && Number.isFinite(Date.parse(updatedAt)) ? updatedAt : null };
   },
   write(data) {
-    localStorage.setItem(demoKey, JSON.stringify({ ...data, updatedAt: new Date().toISOString() }));
+    const records = { ...data, updatedAt: new Date().toISOString() };
+    if (scenarioContext) sessionStorage.setItem(scenarioKey, JSON.stringify({ ...records, scenarioId: scenarioContext.id }));
+    else localStorage.setItem(demoKey, JSON.stringify(records));
   }
 };
 
 const demoStore = {
   read: () => demoStorage.read().data,
   readWithMetadata: () => demoStorage.read(),
+  scenario: () => scenarioContext,
+  enterScenario(id, seed, resume = false) {
+    scenarioContext = { id, seed };
+    try {
+      if (resume) demoStorage.read();
+      else demoStorage.write(seed());
+    } catch (error) {
+      scenarioContext = null;
+      throw error;
+    }
+  },
+  exitScenario() {
+    if (!scenarioContext) return;
+    sessionStorage.removeItem(scenarioKey);
+    scenarioContext = null;
+    window.dispatchEvent(new Event(demoResetEvent));
+  },
   async update(change) {
+    const context = scenarioContext;
     const apply = () => {
+      if (context !== scenarioContext) throw new Error('此情境已結束。');
       const data = demoStorage.read().data;
       change(data);
       demoStorage.write(data);
     };
-    if (navigator.locks) await navigator.locks.request(demoKey, apply);
+    if (!context && navigator.locks) await navigator.locks.request(demoKey, apply);
     else apply();
     window.dispatchEvent(new Event(demoEvent));
   },
   async reset() {
-    const apply = () => demoStorage.write(initialDemoData());
-    if (navigator.locks) await navigator.locks.request(demoKey, apply);
+    const context = scenarioContext;
+    const apply = () => {
+      if (context !== scenarioContext) throw new Error('此情境已結束。');
+      demoStorage.write(context ? context.seed() : initialDemoData());
+    };
+    if (!context && navigator.locks) await navigator.locks.request(demoKey, apply);
     else apply();
+    if (context) window.dispatchEvent(new Event(demoResetEvent));
     window.dispatchEvent(new Event(demoEvent));
   }
 };

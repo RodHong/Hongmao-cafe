@@ -62,6 +62,7 @@ for (const question of aiPrompts) {
 
 function readAiHistory() {
   try {
+    if (demoStore.scenario()) return null;
     const saved = JSON.parse(localStorage.getItem(aiHistoryKey));
     if (!saved || !aiTimestamp(saved.capturedAt) ||
         !(saved.updatedAt === null || aiTimestamp(saved.updatedAt))) return null;
@@ -172,7 +173,7 @@ async function executeAi(operation) {
     let result;
     let mode = 'test';
     let usedFallback = false;
-    if (aiGeminiClient) {
+    if (aiGeminiClient && !demoStore.scenario()) {
       try {
         result = await aiGeminiClient.run(request);
         mode = 'gemini-test';
@@ -199,7 +200,7 @@ async function executeAi(operation) {
       let saved = true;
       try {
         const { result, ...meta } = aiLastAnalysis;
-        if (!gemini) localStorage.setItem(aiHistoryKey, JSON.stringify({
+        if (!gemini && !demoStore.scenario()) localStorage.setItem(aiHistoryKey, JSON.stringify({
           ...meta, response: { schemaVersion: 1, requestId, mode: 'test', result }
         }));
       } catch {
@@ -226,4 +227,9 @@ aiRetryButton.addEventListener('click', () => executeAi('analysis'));
 aiQuestionForm.addEventListener('submit', event => {
   event.preventDefault();
   executeAi('question');
+});
+
+window.addEventListener(demoResetEvent, () => {
+  aiLastAnalysis = null;
+  clearAiSession();
 });

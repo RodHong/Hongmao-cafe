@@ -7,11 +7,13 @@
   <title>烘貓咖啡｜員工平台</title>
   <link rel="stylesheet" href="./assets/staff.css">
   <script src="./assets/demo-data.js" defer></script>
+  <script src="./assets/demo-scenarios.js" defer></script>
   <script src="./assets/demo-operations.js" defer></script>
   <script src="./assets/partner-systems.js" defer></script>
   <script src="./assets/ai-snapshot.js" defer></script>
   <script src="./assets/ai-service.js" defer></script>
   <script src="./assets/ai-ui.js" defer></script>
+  <script src="./assets/scenario-workbench.js" defer></script>
   <script src="./assets/staff.js" defer></script>
 </head>
 <body>
@@ -25,6 +27,7 @@
       <span class="mode">展示模式</span>
       <h1 id="login-title" tabindex="-1">員工登入</h1>
       <p class="muted">選擇展示帳號，預覽對應的工作介面。展示資料為虛構，無需輸入帳密。</p>
+      <p id="scenario-login-error" class="data-status" role="status" hidden></p>
       <form id="login-form">
         <fieldset>
           <legend>展示帳號</legend>
@@ -75,6 +78,19 @@
 
         <p class="muted local-data-note">虛構展示資料僅儲存在此瀏覽器，沒有跨裝置同步。</p>
         <p class="data-status" id="data-status" role="status" hidden></p>
+        <section id="scenario-panel" class="panel scenario-panel" aria-labelledby="scenario-title" hidden>
+          <div class="section-heading">
+            <h2 id="scenario-title"></h2>
+            <span class="tag">獨立虛構情境</span>
+          </div>
+          <p id="scenario-context"></p>
+          <p class="scenario-guide" id="scenario-guide"></p>
+          <div class="scenario-actions" id="scenario-actions"></div>
+          <h3>營運差異</h3>
+          <div class="scenario-metrics" id="scenario-metrics"></div>
+          <button class="logout" id="scenario-reset" type="button">一鍵重置本情境</button>
+          <p class="data-status" id="scenario-status" role="status" hidden></p>
+        </section>
         <div id="staff-panel" hidden>
           <section class="panel task-panel" id="staff-tasks" aria-labelledby="task-title">
             <div class="section-heading"><h2 id="task-title">今日工作總覽</h2><span class="tag">展示 · <span id="task-count">3</span> 類待辦</span></div>

@@ -445,3 +445,16 @@ legend { margin-bottom: 8px; font-weight: 750; }
   .ai-metadata, .ai-results { grid-template-columns: 1fr; }
   .ai-prompts button { text-align: left; max-width: 100%; }
 }
+
+.scenario-panel { margin-bottom: 18px; }
+.scenario-panel p { margin: 8px 0; line-height: 1.55; }
+.scenario-guide { color: var(--muted); }
+.scenario-actions { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0; }
+.scenario-panel h3 { margin: 0 0 8px; font-size: 1rem; }
+.scenario-metrics { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin-bottom: 12px; }
+.scenario-metric { border-radius: 10px; background: #f3f6f4; padding: 9px; overflow-wrap: anywhere; }
+.scenario-metric strong { display: block; font-size: .9rem; }
+.scenario-metric small { display: block; margin-top: 4px; }
+@media (max-width: 760px) {
+  .scenario-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}

@@ -64,7 +64,7 @@ function startDemo(role, fromExhibition = false) {
   document.querySelector('#avatar').textContent = account.name[0];
   document.querySelector('#workspace-mode').textContent = exhibitionSession ? '展覽體驗' : '展示模式';
   exhibitionReturn.hidden = !exhibitionSession;
-  logout.textContent = exhibitionSession ? '結束體驗' : '登出';
+  logout.textContent = demoStore.scenario() ? '結束情境' : exhibitionSession ? '結束體驗' : '登出';
   switcher.hidden = !account.canManage;
   login.hidden = true;
   workspace.hidden = false;
@@ -73,7 +73,7 @@ function startDemo(role, fromExhibition = false) {
 
 loginForm.addEventListener('submit', event => {
   event.preventDefault();
-  startDemo(new FormData(loginForm).get('role'));
+  startDemo(new FormData(loginForm).get('role'), Boolean(demoStore.scenario()));
 });
 
 for (const button of viewButtons) {
@@ -82,6 +82,13 @@ for (const button of viewButtons) {
 
 function endDemo() {
   const returnToExhibition = exhibitionSession;
+  try {
+    demoStore.exitScenario();
+  } catch (error) {
+    localStatus(scenarioStatus, demoError(error), true);
+    return;
+  }
+  if (moduleDialog.open) moduleDialog.close();
   clearAiSession();
   account = null;
   exhibitionSession = false;
@@ -326,6 +333,7 @@ function refreshDemo() {
       button.querySelector('strong').textContent = kpis[key].format(today[key]);
     }
     if (!managerPanel.hidden) renderChart();
+    renderScenario(data);
     localStatus(dataStatus, '');
   } catch (error) {
     demoWeek = [];
@@ -370,12 +378,25 @@ managerPanel.addEventListener('click', event => {
   }
 });
 
-// The URL only chooses a local demonstration profile.
+// These URL values choose a local exhibit profile and a fictional data seed.
 const demoOptions = new URLSearchParams(location.search);
 const requestedRole = demoOptions.getAll('experience');
-if (requestedRole.length) {
+const requestedScenario = demoOptions.getAll('scenario');
+const validRole = requestedRole.length === 1 && Object.hasOwn(accounts, requestedRole[0]);
+if (requestedRole.length || requestedScenario.length) {
+  const singleScenario = requestedScenario.length === 1;
+  const sceneReady = !requestedScenario.length || (singleScenario &&
+    (validRole || !requestedRole.length) && enterScenarioRoute(requestedScenario[0], !requestedRole.length));
   demoOptions.delete('experience');
+  // Keep only the scenario ID across in-page links and refresh. The visitor
+  // must select a role again after refresh; records remain in this tab.
+  if (!sceneReady) demoOptions.delete('scenario');
   const remainingQuery = demoOptions.toString();
-  history.replaceState(null, '', location.pathname + (remainingQuery ? '?' + remainingQuery : ''));
-  if (requestedRole.length === 1) startDemo(requestedRole[0], true);
+  if (requestedRole.length || !sceneReady) {
+    history.replaceState(null, '', location.pathname + (remainingQuery ? '?' + remainingQuery : ''));
+  }
+  if (sceneReady && validRole) startDemo(requestedRole[0], true);
+  else if (!sceneReady && scenarioLoginError.hidden) {
+    localStatus(scenarioLoginError, '沒有找到此展示情境，請返回展覽首頁重新選擇。', true);
+  }
 }

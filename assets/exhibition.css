@@ -71,3 +71,11 @@
   .experience-roles { grid-template-columns: 1fr; }
   .experience-scenarios { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
+
+#scenario-choices { margin-top: 12px; }
+#scenario-choices p { color: var(--muted); font-size: .88rem; line-height: 1.55; }
+#scenario-choices .scenario-entry { margin-top: auto; text-decoration: none; width: 100%; text-align: center; font-size: .88rem; }
+#scenario-choices .experience-link { margin-top: 0; justify-content: center; font-size: .88rem; }
+@media (max-width: 620px) {
+  #scenario-choices { grid-template-columns: 1fr; }
+}
