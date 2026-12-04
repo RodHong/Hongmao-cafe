@@ -82,6 +82,7 @@ for (const button of viewButtons) {
 
 function endDemo() {
   const returnToExhibition = exhibitionSession;
+  clearAiSession();
   account = null;
   exhibitionSession = false;
   closeMobileNav();
@@ -239,7 +240,7 @@ const kpis = {
   revenue: { title: '今日營收', format: money, description: today => '展示日完成取貨 ' + today.completed + ' 筆，只認列一次。' },
   orders: { title: '今日訂單數', format: series.orders.format, description: () => '展示日建立的訂單，不含已取消。' },
   profit: { title: '毛利', format: money, description: today => money(today.revenue) + ' − 商品展示成本 ' + money(today.cost) },
-  average: { title: '平均客單價', format: money, description: today => today.completed ? money(today.revenue) + ' ÷ 已取貨 ' + today.completed + ' 筆' : '目前沒有已取貨訂單。' }
+  average: { title: '平均客單價', format: value => value === null ? '—' : money(value), description: today => today.completed ? money(today.revenue) + ' ÷ 已取貨 ' + today.completed + ' 筆' : '目前沒有已取貨訂單。' }
 };
 const management = {
   payroll: { title: '智慧排班與薪資', type: 'payroll' },
@@ -337,6 +338,7 @@ function refreshDemo() {
     chartReadout.textContent = '';
     localStatus(dataStatus, demoError(error), true);
   }
+  if (!managerPanel.hidden) refreshAiMetadata();
   redrawOperations?.();
   sendServiceSnapshot();
 }

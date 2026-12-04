@@ -71,23 +71,25 @@ const demoCollections = Object.keys(initialDemoData());
 const demoStorage = {
   read() {
     const saved = localStorage.getItem(demoKey);
-    if (!saved) return initialDemoData();
+    if (!saved) return { data: initialDemoData(), updatedAt: null };
     const data = JSON.parse(saved);
     if (!data || !demoCollections.every(key => Array.isArray(data[key]))) {
       throw new Error('本機展示資料格式異常，請由店長重置。');
     }
-    return data;
+    const { updatedAt, ...records } = data;
+    return { data: records, updatedAt: typeof updatedAt === 'string' && Number.isFinite(Date.parse(updatedAt)) ? updatedAt : null };
   },
   write(data) {
-    localStorage.setItem(demoKey, JSON.stringify(data));
+    localStorage.setItem(demoKey, JSON.stringify({ ...data, updatedAt: new Date().toISOString() }));
   }
 };
 
 const demoStore = {
-  read: () => demoStorage.read(),
+  read: () => demoStorage.read().data,
+  readWithMetadata: () => demoStorage.read(),
   async update(change) {
     const apply = () => {
-      const data = demoStorage.read();
+      const data = demoStorage.read().data;
       change(data);
       demoStorage.write(data);
     };
@@ -122,8 +124,18 @@ function demoStatistics(data) {
       orders: data.orders.filter(order => order.date === date && order.state !== '已取消').length,
       revenue, cost, profit: revenue - cost,
       completed: completed.length,
-      average: completed.length ? revenue / completed.length : 0,
+      average: completed.length ? revenue / completed.length : null,
       stock: date === demoDate ? data.inventory.filter(item => stockState(item) !== '正常').length : data.stockHistory[index]
     };
+  });
+}
+
+function demoStaffing(data) {
+  return ['11:00', '12:00', '13:00', '14:00'].map(time => {
+    const required = 2;
+    const assigned = data.shifts.filter(shift =>
+      shift.date === demoDate && !shift.absent && shift.start <= time && shift.end > time
+    ).length;
+    return { time, required, assigned, gap: Math.max(0, required - assigned) };
   });
 }

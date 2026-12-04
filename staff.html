@@ -9,6 +9,9 @@
   <script src="./assets/demo-data.js" defer></script>
   <script src="./assets/demo-operations.js" defer></script>
   <script src="./assets/partner-systems.js" defer></script>
+  <script src="./assets/ai-snapshot.js" defer></script>
+  <script src="./assets/ai-service.js" defer></script>
+  <script src="./assets/ai-ui.js" defer></script>
   <script src="./assets/staff.js" defer></script>
 </head>
 <body>
@@ -43,7 +46,7 @@
         <a href="#staff-tools" data-nav="staff"><span aria-hidden="true">⊞</span>日常作業</a>
         <a href="#staff-partners" data-nav="staff" hidden><span aria-hidden="true">↗</span>組員系統</a>
         <a href="#manager-trend" data-nav="manager" hidden><span aria-hidden="true">↗</span>營運趨勢</a>
-        <a href="#manager-brief" data-nav="manager" hidden><span aria-hidden="true">✧</span>每日簡報</a>
+        <a href="#manager-analysis" data-nav="manager" hidden><span aria-hidden="true">✧</span>AI 營運分析</a>
         <a href="#manager-tools" data-nav="manager" hidden><span aria-hidden="true">⊞</span>管理功能</a>
         <a href="#manager-partners" data-nav="manager" hidden><span aria-hidden="true">↗</span>組員系統</a>
       </nav>
@@ -124,6 +127,7 @@
                 <div><dt>人力及庫存風險</dt><dd>舉例說明午間取貨集中及庫存不足的風險。</dd></div>
                 <div><dt>改善建議</dt><dd>先確認午間支援人力，再核對低存量品項。</dd></div>
               </dl>
+              <a class="ai-brief-link" href="#manager-analysis">開啟 AI 智慧營運分析 →</a>
               <details class="legacy-brief">
                 <summary>查看 V1 固定簡報</summary>
                 <p class="legacy-brief-copy">☕ 今日營運摘要
@@ -145,6 +149,46 @@
               </details>
             </section>
           </div>
+          <section class="module-section ai-workspace" id="manager-analysis" aria-labelledby="ai-title">
+            <div class="section-heading manager-heading">
+              <h2 id="ai-title">AI 智慧營運分析</h2>
+              <span class="mode">測試模式</span>
+            </div>
+            <div class="panel ai-panel">
+              <p class="muted">AI 服務尚未連線。試跑會使用當下的本機展示快照與規則式測試回應。</p>
+              <dl class="ai-metadata">
+                <div><dt>資料來源</dt><dd id="ai-source">本機展示資料</dd></div>
+                <div><dt>分析日期</dt><dd id="ai-date">—</dd></div>
+                <div><dt>來源更新時間</dt><dd id="ai-updated">—</dd></div>
+              </dl>
+              <details class="ai-sources">
+                <summary>來源狀態與缺少資料</summary>
+                <ul id="ai-sources"></ul>
+              </details>
+              <div class="ai-actions">
+                <button class="primary ai-run" id="ai-run" type="button">產生最新營運分析</button>
+                <button class="logout" id="ai-retry" type="button" hidden>重新分析</button>
+              </div>
+              <p id="ai-status" class="data-status" role="status"></p>
+              <section id="ai-history" aria-labelledby="ai-history-title">
+                <h3 id="ai-history-title">最近一次成功測試</h3>
+                <p class="muted" id="ai-history-time">本機尚無分析紀錄。</p>
+                <div id="ai-results" class="ai-results"></div>
+              </section>
+            </div>
+            <section class="panel ai-panel ai-questions" aria-labelledby="ai-qa-title">
+              <div class="section-heading"><h3 id="ai-qa-title">營運問答</h3><span class="tag">測試回應</span></div>
+              <div id="ai-prompts" class="ai-prompts"></div>
+              <form id="ai-question-form">
+                <label for="ai-question">自訂營運問題</label>
+                <textarea id="ai-question" required maxlength="300" rows="2" placeholder="例如：哪些品項需要先補貨？"></textarea>
+                <p class="muted">最多 300 字。請勿輸入姓名、聯絡資訊或其他個資。</p>
+                <button class="primary ai-run" id="ai-ask" type="submit">送出測試問題</button>
+              </form>
+              <p id="ai-question-status" class="data-status" role="status"></p>
+              <p id="ai-answer" class="ai-answer" hidden></p>
+            </section>
+          </section>
           <section class="module-section" id="manager-tools" aria-labelledby="manager-tools-title">
             <h2 id="manager-tools-title">管理功能</h2>
             <p class="muted">可管理本機展示資料與查看接入狀態。</p>

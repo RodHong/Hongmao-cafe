@@ -192,8 +192,7 @@ function buildOperations(container, type, session, status) {
       const manage = type === 'payroll';
       const shifts = manage ? data.shifts : data.shifts.filter(shift => shift.employeeId === session.id);
       if (manage) {
-        const needed = ['11:00', '12:00', '13:00', '14:00'];
-        const gaps = needed.filter(time => shifts.filter(shift => !shift.absent && shift.start <= time && shift.end > time).length < 2);
+        const gaps = demoStaffing(data).filter(slot => slot.gap).map(slot => slot.time);
         list.append(element('p', gaps.length ? '尖峰人力不足：' + gaps.join('、') + '（每時段需 2 人）' : '尖峰時段皆達展示需求（每時段 2 人）。'));
       } else if (!shifts.length) {
         list.append(element('p', '目前沒有個人展示班表。'));
