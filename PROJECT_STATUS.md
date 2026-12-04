@@ -16,6 +16,9 @@
 | T07-B.1 跨組員系統整合準備 | 已驗收並推送 `94aebf6` | 可見但停用的角色入口，未接入外部網址。 |
 | T07-C.1 AI 店長介面及 API 準備 | 介面及資料架構已驗收 | 分析與問答測試、彙總快照、最近成功紀錄、API 契約。 |
 | T07-C.3 AI 中介層及 Gemini 測試準備 | 本地驗證完成，未啟用 | Edge Function、展示資料契約、伺服器角色及入場控制、前端測試／備援模式。 |
+| T07-C.3c 非空補貨測試 | 負責人確認完成 | n8n 回 HTTP 200，Gemini 辨識既有補貨申請並避免重複叫貨。 |
+| T07-C.3d 共用 Supabase 邏輯隔離 | 隔離設計完成，遠端部署受阻 | 評估共用 Auth／DB；預設 hosted 專案級密鑰注入不符合 V2 執行隔離。 |
+| T07-C.3e～g | 等待安全執行環境確認 | 不啟用共用專案 hosted Edge Function。 |
 
 ## 檔案邊界與售後盤點
 
@@ -302,3 +305,18 @@ T02 建立清單並執行靜態核對。下列互動案例留待瀏覽器回歸�
 - 前端保留本機規則式回應與服務故障備援。核准後可提供實際 Auth 會話及 Edge 端點。伺服器僅在回應驗證通過後標記 `gemini-test`，展示與備援標示各自獨立。Gemini 測試結果無持久化。已驗證的快照由程式產生數字和摘要，自由文字建議仍需人工核對。
 - Deno 型別檢查及無網路的實際入口替身測試通過。Node 測試涵蓋來源、角色、停用狀態、負載校驗、補貨開關、入場、逾時、不重試及摘要矛盾。PGlite 本機 PostgreSQL 驗證 migration、角色權限、重播、會話限流與失效會話；不是遠端 Supabase 驗證。Chromium 四尺寸的 T07-C.1 回歸及 Gemini／備援替身測試通過。
 - 未部署 Edge Function、未套用遠端 migration、未設定憑證、未呼叫實際 Supabase／n8n 或啟動通知。待核定隔離專案、真實測試會話、n8n 實際回應 mode、補貨 Schema、權限及監聽流程。
+
+## T07-C.3d 共用 Supabase 安全調整
+
+- 邏輯隔離可保留既有 `hongmao-coffee-ai` 作為 Auth／PostgreSQL 候選，不新增雲端專案。舊草案使用共用 Service Role 和 public RPC，已在本分支改為 `hongmao-v2-ai`、`hongmao_v2_ai_private` 及 `HONGMAO_V2_AI_*`。舊遠端物件若存在，部署檢查會停止，這次不移除或覆蓋。
+- 共用 Auth 使用公開 key 驗證 JWT，再由 V2 專用會話入場函式確認有效會話及 V2 私有店長清單。NOLOGIN owner 僅取得必要 Auth 欄位讀權；專用 runtime 只執行兩個私有 SQL 函式，預設 NOLOGIN，不使用 Service Role。所有應用資料仍限本機展示。
+- 新 migration 會檢查 V2 runtime 的有效權限，包含從 PUBLIC 繼承的非 V2 表、欄位、序列及函式存取。遇到衝突整筆回滾，後續權限漂移拒絕入場。若 Auth RLS 阻擋必要讀取，或需修改 V1 授權才能通過，停止共用部署。
+- Supabase hosted Edge 可能預設注入專案級高權限金鑰或 DB URL。本版檢出即停用，不能以忽略憑證值代替執行隔離。不得改全域設定移除 V1 祕密。真正啟用前需經核准的 V2 專用執行容器、遠端唯讀盤點及實際驗收。
+- 交付 `supabase/review/preflight_hongmao_v2_ai.sql`、`supabase/migrations/20261204000200_hongmao_v2_ai_isolation.sql`、`supabase/review/rollback_hongmao_v2_ai.sql`。回滾僅觸及 V2 物件與本次新增授權，遇意外依賴整筆回滾。完整執行條件見 `AI_EDGE_SETUP.md`。
+- 未連線或修改遠端 Supabase，未啟用 AI 或部署。C.3c 的 HTTP 200 由負責人回報，這次未重播；補貨開關保持停用。
+
+### T07-C.3d 本機驗收證據
+
+- PGlite 驗證唯讀檢查與部署／回滾交易。測試案例在存在舊 schema 或 PUBLIC 表、欄位、RPC 授權時整筆回滾。另核對新角色不能讀 V1 或 Auth 表、V1 店長標記不能跳過 V2 清單、到期會話被拒、權限漂移阻擋新請求，以及限流、去重和單筆進行條件。
+- 正常回滾後核對虛構 V1 資料、表 ACL、RPC ACL、RLS 政策及 Auth metadata 仍與快照相同。額外相依物件會使回滾整筆失敗。PGlite 模擬不代表共用遠端專案已驗證。
+- 9 項 Node 測試及 Deno 型別檢查通過。Deno 無網路入口替身驗證預設高權限變數阻擋請求、普通分支透過公開 key 驗證 Auth。Chromium 測試展示與備援標記仍通過。

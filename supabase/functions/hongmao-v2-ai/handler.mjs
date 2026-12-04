@@ -64,7 +64,6 @@ export function createHandler({ config, identify, claim, complete, upstream }) {
       return error(503, 'UNAVAILABLE', '身分驗證服務暫時無法使用。');
     }
     if (!identity) return error(401, 'UNAUTHORIZED', '工作階段無效或已到期。');
-    if (identity.role !== 'manager') return error(403, 'UNAUTHORIZED', '僅授權店長可使用 Gemini 測試。');
 
     let input;
     try {

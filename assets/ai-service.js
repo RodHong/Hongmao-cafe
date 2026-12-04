@@ -114,7 +114,7 @@ async function aiHttpTransport(request, signal, getAccessToken, config = aiConfi
   }
   const endpoint = new URL(config.endpoint);
   if (endpoint.protocol !== 'https:' || endpoint.origin !== config.edgeOrigin ||
-      endpoint.pathname !== '/functions/v1/hongmao-ai' || endpoint.username || endpoint.password ||
+      endpoint.pathname !== '/functions/v1/hongmao-v2-ai' || endpoint.username || endpoint.password ||
       endpoint.search || endpoint.hash ||
       (config.publishableKey && !/^sb_publishable_[\w-]+$/.test(config.publishableKey))) {
     throw new AiServiceError('UNAVAILABLE', 'Gemini 端點必須使用已核准的 Supabase Edge Function。');

@@ -1,17 +1,18 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import test from 'node:test';
-import { createHandler } from '../supabase/functions/hongmao-ai/handler.mjs';
+import { createHandler } from '../supabase/functions/hongmao-v2-ai/handler.mjs';
+import { dedicatedDatabaseUrl, privilegedEnvironmentNames } from '../supabase/functions/hongmao-v2-ai/isolation.mjs';
 
 const apiDoc = await readFile(new URL('../AI_API.md', import.meta.url), 'utf8');
 const [example, reply] = [...apiDoc.matchAll(/```json\n([\s\S]*?)\n```/g)].map(match => JSON.parse(match[1]));
 const origin = 'https://preview.example.test';
 const testKey = 'synthetic_mock_not_a_key';
-const verifiedManager = { userId: 'mock-user', sessionId: 'mock-session', role: 'manager' };
+const verifiedManager = { userId: 'mock-user', sessionId: 'mock-session' };
 
 function request(body = example, options = {}) {
   const { method = 'POST', headers = {} } = options;
-  return new Request('https://edge.example.test/functions/v1/hongmao-ai', {
+  return new Request('https://edge.example.test/functions/v1/hongmao-v2-ai', {
     method, headers: { Origin: origin, Authorization: 'Bearer mock.jwt.sig', 'Content-Type': 'application/json', ...headers },
     body: method === 'POST' ? JSON.stringify(body) : undefined
   });
@@ -59,7 +60,6 @@ test('disabled, missing/invalid auth, staff roles and expired sessions cannot re
     [{ config: { enabled: false } }, request(), 503],
     [{}, request(example, { headers: { Authorization: '' } }), 401],
     [{ identify: async () => null }, request(), 401],
-    [{ identify: async () => ({ ...verifiedManager, role: 'staff' }) }, request(), 403],
     [{ claim: async () => 'unauthorized' }, request(), 403],
     [{ identify: async () => { throw new Error(testKey); } }, request(), 503]
   ]) {
@@ -122,7 +122,7 @@ test('non-empty replenishments are gated and accepted only in the approved anony
 });
 
 test('duplicate, in-flight, over-limit and unavailable admission are rejected before n8n', async () => {
-  for (const [state, status] of [['duplicate', 409], ['busy', 429], ['limited', 429], ['unknown', 503]]) {
+  for (const [state, status] of [['duplicate', 409], ['busy', 429], ['limited', 429], ['isolation_failed', 503], ['unknown', 503]]) {
     const { handler, calls } = fixture({ claim: async () => state });
     const response = await handler(request());
     assert.equal(response.status, status);
@@ -169,4 +169,19 @@ test('custom question uses the same authenticated, read-only contract', async ()
   const response = await handler(request(input));
   assert.equal(response.status, 200);
   assert.equal((await response.json()).result.answer, '建議核對庫存異常。');
+});
+
+
+test('V2 connection accepts only a scoped role on the same project without DSN overrides', () => {
+  const direct = 'postgresql://hongmao_v2_ai_runtime:fixture-only@db.example.supabase.co:5432/postgres';
+  const pooled = 'postgresql://hongmao_v2_ai_runtime.example:fixture-only@aws-0-test.pooler.supabase.com:6543/postgres';
+  assert.equal(dedicatedDatabaseUrl(direct, 'example'), direct);
+  assert.equal(dedicatedDatabaseUrl(pooled, 'example'), pooled);
+  for (const invalid of [direct.replace('hongmao_v2_ai_runtime', 'postgres'),
+    direct.replace('db.example', 'db.other'), pooled.replace('runtime.example', 'runtime.other'),
+    pooled.replace('6543', '5432'), direct + '?sslmode=disable', direct.replace('supabase.co', 'example.org')]) {
+    assert.equal(dedicatedDatabaseUrl(invalid, 'example'), null);
+  }
+  assert.ok(privilegedEnvironmentNames.includes('SUPABASE_SERVICE_ROLE_KEY'));
+  assert.ok(privilegedEnvironmentNames.includes('SUPABASE_DB_URL'));
 });

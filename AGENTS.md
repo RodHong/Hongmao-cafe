@@ -17,7 +17,7 @@
 - AI 資料提供者依 `PROJECT_STATUS.md` 的版本化唯讀彙總契約實作。只傳核准欄位及來源中繼資料，缺少項目須明示，認證只在服務端，禁止從展示前端呼叫正式資料 API。
 
 - AI 店長的前端契約、測試回應及隔離 n8n 串接條件見 `AI_API.md`。T07-C.1 只使用本機測試 transport。未核准前保留空的正式端點與原 CSP。所有回應以純文字渲染，分析不得執行營運操作。
-- T07-C.3 的中介層位於 `supabase/functions/hongmao-ai`，驗收步驟見 `AI_EDGE_SETUP.md`。預設關閉，僅支援展示快照與指定 n8n 測試 Webhook。展示會話不授權；真實使用者由服務端查驗店長角色及會話。禁止跳過入場限制、使用正式 Webhook 或在驗收前放寬 CSP。
+- T07-C.3 的中介層位於 `supabase/functions/hongmao-v2-ai`，驗收步驟見 `AI_EDGE_SETUP.md`。預設關閉，僅支援展示快照與指定 n8n 測試 Webhook。展示會話不授權；真實使用者由服務端查驗店長角色及會話。禁止跳過入場限制、使用正式 Webhook 或在驗收前放寬 CSP。共用專案一律先做唯讀 preflight，V2 runtime 僅可呼叫私有入場函式。若執行環境注入共用高權限憑證或 PUBLIC 有 V1 存取能力，停止啟用。
 
 ## 角色
 
