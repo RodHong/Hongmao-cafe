@@ -40,6 +40,7 @@ function showView(view) {
   viewDescription.textContent = views[view].description;
   staffPanel.hidden = view !== 'staff';
   managerPanel.hidden = view !== 'manager';
+  renderPartnerSystems(view === 'manager' ? managerPanel : staffPanel, view);
 
   for (const link of navLinks) {
     link.hidden = link.dataset.nav !== view;

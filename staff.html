@@ -8,6 +8,7 @@
   <link rel="stylesheet" href="./assets/staff.css">
   <script src="./assets/demo-data.js" defer></script>
   <script src="./assets/demo-operations.js" defer></script>
+  <script src="./assets/partner-systems.js" defer></script>
   <script src="./assets/staff.js" defer></script>
 </head>
 <body>
@@ -40,9 +41,11 @@
         <a href="#overview"><span aria-hidden="true">▦</span>總覽</a>
         <a href="#staff-tasks" data-nav="staff"><span aria-hidden="true">☷</span>今日待辦</a>
         <a href="#staff-tools" data-nav="staff"><span aria-hidden="true">⊞</span>日常作業</a>
+        <a href="#staff-partners" data-nav="staff" hidden><span aria-hidden="true">↗</span>組員系統</a>
         <a href="#manager-trend" data-nav="manager" hidden><span aria-hidden="true">↗</span>營運趨勢</a>
         <a href="#manager-brief" data-nav="manager" hidden><span aria-hidden="true">✧</span>每日簡報</a>
         <a href="#manager-tools" data-nav="manager" hidden><span aria-hidden="true">⊞</span>管理功能</a>
+        <a href="#manager-partners" data-nav="manager" hidden><span aria-hidden="true">↗</span>組員系統</a>
       </nav>
     </aside>
     <div class="workspace-body">
@@ -89,6 +92,11 @@
               <li><button class="module-action" type="button" data-module="bookings"><span class="module-header"><span class="task-icon" aria-hidden="true">▦</span><span class="tag">既有展示</span></span><strong>顧客預約查詢</strong><small>核對保養預約時段</small><span class="module-open">確認預約 →</span></button></li>
               <li><button class="module-action" type="button" data-module="shift"><span class="module-header"><span class="task-icon" aria-hidden="true">◷</span><span class="tag">展示</span></span><strong>個人班表</strong><small>查看個人出勤時段</small><span class="module-open">查看班表 →</span></button></li>
             </ul>
+          </section>
+          <section class="module-section partner-section" id="staff-partners" aria-labelledby="staff-partners-title">
+            <h2 id="staff-partners-title">組員開發系統</h2>
+            <p class="muted">外部功能等待確認展示資料與存取權限。下列項目目前停用。</p>
+            <ul class="partner-grid"></ul>
           </section>
         </div>
 
@@ -147,6 +155,11 @@
               <li><button class="module-action" type="button" data-management="service"><span class="task-icon" aria-hidden="true">⚒</span><strong>維修保養管理</strong><small>開啟既有售後展示</small><span class="module-open">管理案件 →</span></button></li>
               <li><button class="module-action" type="button" data-management="settings"><span class="task-icon" aria-hidden="true">⚙</span><strong>管理設定</strong><small>恢復本機展示初始資料</small><span class="module-open">展示資料設定 →</span></button></li>
             </ul>
+          </section>
+          <section class="module-section partner-section" id="manager-partners" aria-labelledby="manager-partners-title">
+            <h2 id="manager-partners-title">組員開發系統</h2>
+            <p class="muted">外部功能等待確認展示資料與存取權限。下列項目目前停用。</p>
+            <ul class="partner-grid"></ul>
           </section>
         </div>
       </main>

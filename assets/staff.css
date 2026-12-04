@@ -390,3 +390,26 @@ legend { margin-bottom: 8px; font-weight: 750; }
 .operation-form label { display: grid; gap: 3px; max-width: 100%; font-size: .88rem; }
 .operation-button { padding: 8px 11px; border: 1px solid var(--line); border-radius: 8px; background: var(--soft); color: var(--forest); }
 .operation-button:disabled { opacity: .55; }
+
+.partner-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin-top: 12px;
+  padding: 0;
+  list-style: none;
+}
+.partner-card {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-content: start;
+  align-items: start;
+  gap: 8px;
+}
+.partner-card h3 { margin: 0; font-size: 1rem; }
+.partner-card p, .partner-capabilities { grid-column: 1 / -1; }
+.partner-capabilities { padding-left: 1.25em; line-height: 1.6; font-size: .9rem; }
+
+@media (max-width: 640px) {
+  .partner-grid { grid-template-columns: minmax(0, 1fr); }
+}
