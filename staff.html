@@ -3,6 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="connect-src 'none'; frame-src 'self'; form-action 'none'; object-src 'none'">
   <title>烘貓咖啡｜員工平台</title>
   <link rel="stylesheet" href="./assets/staff.css">
   <script src="./assets/staff.js" defer></script>
@@ -45,7 +46,8 @@
     <div class="workspace-body">
       <header class="topbar">
         <div class="top-controls">
-          <span class="mode">展示模式</span>
+          <span class="mode" id="workspace-mode">展示模式</span>
+          <a class="exhibition-return logout" id="exhibition-return" href="./exhibition.html" hidden>返回展覽首頁</a>
           <div class="switcher" id="switcher" role="group" aria-label="切換工作介面" hidden>
             <button type="button" data-view="staff" aria-pressed="false">店員工作台</button>
             <button type="button" data-view="manager" aria-pressed="false">店長管理中心</button>

@@ -27,7 +27,10 @@ const navLinks = document.querySelectorAll('[data-nav]');
 const staffPanel = document.querySelector('#staff-panel');
 const managerPanel = document.querySelector('#manager-panel');
 
+const exhibitionReturn = document.querySelector('#exhibition-return');
+const logout = document.querySelector('#logout');
 let account = null;
+let exhibitionSession = false;
 
 function showView(view) {
   if (!account || (view === 'manager' && !account.canManage)) return;
@@ -50,27 +53,36 @@ function showView(view) {
   window.scrollTo(0, 0);
 }
 
-loginForm.addEventListener('submit', event => {
-  event.preventDefault();
-  const role = new FormData(loginForm).get('role');
+function startDemo(role, fromExhibition = false) {
   if (!Object.hasOwn(accounts, role)) return;
 
+  exhibitionSession = fromExhibition;
   account = accounts[role];
   document.querySelector('#account-name').textContent = account.name;
-  document.querySelector('#account-role').textContent = account.role + '展示帳號';
+  document.querySelector('#account-role').textContent = account.role + (exhibitionSession ? '體驗身分' : '展示帳號');
   document.querySelector('#avatar').textContent = account.name[0];
+  document.querySelector('#workspace-mode').textContent = exhibitionSession ? '展覽體驗' : '展示模式';
+  exhibitionReturn.hidden = !exhibitionSession;
+  logout.textContent = exhibitionSession ? '結束體驗' : '登出';
   switcher.hidden = !account.canManage;
   login.hidden = true;
   workspace.hidden = false;
   showView(account.canManage ? 'manager' : 'staff');
+}
+
+loginForm.addEventListener('submit', event => {
+  event.preventDefault();
+  startDemo(new FormData(loginForm).get('role'));
 });
 
 for (const button of viewButtons) {
   button.addEventListener('click', () => showView(button.dataset.view));
 }
 
-document.querySelector('#logout').addEventListener('click', () => {
+function endDemo() {
+  const returnToExhibition = exhibitionSession;
   account = null;
+  exhibitionSession = false;
   closeMobileNav();
   workspace.hidden = true;
   login.hidden = false;
@@ -78,7 +90,17 @@ document.querySelector('#logout').addEventListener('click', () => {
   activeSeries = 'revenue';
   activeDay = demoWeek.length - 1;
   history.replaceState(null, '', location.pathname + location.search);
+  if (returnToExhibition) {
+    location.replace(exhibitionReturn.href);
+    return;
+  }
   document.querySelector('#login-title').focus();
+}
+
+logout.addEventListener('click', endDemo);
+exhibitionReturn.addEventListener('click', event => {
+  event.preventDefault();
+  endDemo();
 });
 
 const modules = {
@@ -289,3 +311,13 @@ managerPanel.addEventListener('click', event => {
     openModule(management[button.dataset.management]);
   }
 });
+
+// The URL only chooses a local demonstration profile.
+const demoOptions = new URLSearchParams(location.search);
+const requestedRole = demoOptions.getAll('experience');
+if (requestedRole.length) {
+  demoOptions.delete('experience');
+  const remainingQuery = demoOptions.toString();
+  history.replaceState(null, '', location.pathname + (remainingQuery ? '?' + remainingQuery : ''));
+  if (requestedRole.length === 1) startDemo(requestedRole[0], true);
+}

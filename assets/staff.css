@@ -361,3 +361,5 @@ legend { margin-bottom: 8px; font-weight: 750; }
 .legacy-brief { margin-top: 12px; }
 .legacy-brief summary { color: var(--green); cursor: pointer; font-size: .86rem; font-weight: 700; }
 .legacy-brief-copy { margin: 8px 0 0; color: var(--muted); font-size: .84rem; white-space: pre-line; }
+
+.exhibition-return { text-decoration: none; font-size: .86rem; }
