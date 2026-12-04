@@ -40,7 +40,8 @@ function showView(view) {
   viewDescription.textContent = views[view].description;
   staffPanel.hidden = view !== 'staff';
   managerPanel.hidden = view !== 'manager';
-  renderPartnerSystems(view === 'manager' ? managerPanel : staffPanel, view);
+  renderPartnerSystems(staffPanel, view === 'staff' ? view : null);
+  renderPartnerSystems(managerPanel, view === 'manager' ? view : null);
 
   for (const link of navLinks) {
     link.hidden = link.dataset.nav !== view;
@@ -90,6 +91,7 @@ function endDemo() {
   }
   if (moduleDialog.open) moduleDialog.close();
   clearAiSession();
+  renderPartnerSystems(managerPanel, null);
   account = null;
   exhibitionSession = false;
   closeMobileNav();

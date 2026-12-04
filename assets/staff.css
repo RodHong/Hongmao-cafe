@@ -407,7 +407,8 @@ legend { margin-bottom: 8px; font-weight: 750; }
   gap: 8px;
 }
 .partner-card h3 { margin: 0; font-size: 1rem; }
-.partner-card p, .partner-capabilities { grid-column: 1 / -1; }
+.partner-card p, .partner-capabilities, .partner-launch { grid-column: 1 / -1; }
+.partner-launch { justify-self: start; text-decoration: none; }
 .partner-capabilities { padding-left: 1.25em; line-height: 1.6; font-size: .9rem; }
 
 @media (max-width: 640px) {
