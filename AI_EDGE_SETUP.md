@@ -147,6 +147,10 @@ commit;
 
 **網站維持展示模式。** `assets/ai-service.js` 端點保持空值，`staff.html` 維持 `connect-src 'none'`。若後續另獲授權接上受控前端，須先接妥真實 V2 Auth session provider、設定精確的 V2 Edge origin 與測試頁 CSP。展示情境始終只走本機規則式分析。
 
+### 安全驗收與前端整合交接
+
+[C.3h／C.4a 驗收與整合方案](V2_AI_ACCEPTANCE.md) 區分 PM 已完成的遠端驗收與本機 PostgreSQL 的併發、限流、撤銷測試，並列出 PO 複驗步驟。PO 已恢復 `HONGMAO_V2_AI_ENABLED=false`。前端建議另設獨立 HTTPS origin 供主持人操作，待 PM 核准後開發。
+
 ## 6. 精確回滾
 
 1. 核對 V2 ref，將 `HONGMAO_V2_AI_ENABLED` 設為 `false`，停止 V2 n8n 測試聆聽，撤下核准測試頁的連線設定。若已授予 runtime 登入，以 V2 部署角色執行 `alter role hongmao_v2_ai_runtime nologin password null;`。
