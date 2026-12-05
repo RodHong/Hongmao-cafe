@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="connect-src 'none'; object-src 'none'">
+  <title>2026 企業成果展｜烘貓咖啡</title>
+  <link rel="stylesheet" href="./assets/staff.css">
+  <link rel="stylesheet" href="./assets/exhibition.css">
+  <script src="./assets/demo-scenarios.js" defer></script>
+</head>
+<body class="exhibition">
+  <header class="exhibition-header">
+    <div class="brand"><span class="brand-mark" aria-hidden="true">烘</span><span>烘貓咖啡<small>HONGMAO CAFÉ</small></span></div>
+    <nav class="exhibition-nav" aria-label="展示區段">
+      <a href="#experience-roles">自由體驗</a>
+      <a href="#scenarios">企業情境</a>
+      <a href="#connected-exhibits">延伸展示</a>
+    </nav>
+  </header>
+  <main class="exhibition-main">
+    <section class="exhibition-hero" aria-labelledby="exhibition-title">
+      <p class="exhibition-event">2026 企業成果展</p>
+      <p class="exhibition-product">AI 智慧零售營運助理</p>
+      <h1 id="exhibition-title">讓 AI 成為您的<br>智慧營運夥伴。</h1>
+      <p class="exhibition-subtitle">從日常門市作業到營運決策，讓經營更有效率。</p>
+      <div class="brand-rings" aria-hidden="true"></div>
+    </section>
+
+    <section class="experience-section" id="experience-roles" aria-labelledby="roles-title">
+      <div class="experience-heading">
+        <h2 id="roles-title">選擇體驗身分</h2>
+        <p>可直接開啟任一展示，員工展示身分無須輸入帳號或密碼。</p>
+      </div>
+      <ul class="experience-roles">
+        <li>
+          <div class="experience-card-top"><span class="task-icon" aria-hidden="true">☕</span><span class="tag">顧客流程展示</span></div>
+          <h3>顧客體驗</h3>
+          <p>體驗顧客預約成立、提醒、改期與取消的訊息流程。</p>
+          <a class="primary experience-link" href="./appointment-reminders.html">開啟預約提醒展示 <span aria-hidden="true">→</span></a>
+        </li>
+        <li>
+          <div class="experience-card-top"><span class="task-icon" aria-hidden="true">☷</span></div>
+          <h3>店員工作台</h3>
+          <p>以林店員的身分處理今日訂單、庫存異常與智慧任務。</p>
+          <a class="primary experience-link" href="./staff.html?experience=staff">開始店員體驗 <span aria-hidden="true">→</span></a>
+        </li>
+        <li>
+          <div class="experience-card-top"><span class="task-icon" aria-hidden="true">↗</span></div>
+          <h3>店長管理中心</h3>
+          <p>以陳店長的身分查看即時營運指標，接手店員轉交的智慧任務。</p>
+          <a class="primary experience-link" href="./staff.html?experience=manager">開始店長體驗 <span aria-hidden="true">→</span></a>
+        </li>
+      </ul>
+    </section>
+
+    <section class="experience-section" id="scenarios" aria-labelledby="scenarios-title">
+      <div class="experience-heading">
+        <h2 id="scenarios-title">企業營運情境體驗</h2>
+      </div>
+      <p class="muted">選擇身分即可載入全新的虛構情境，操作後可比較數據變化。</p>
+      <ul class="experience-scenarios" id="scenario-choices"></ul>
+    </section>
+
+    <section class="experience-section" id="connected-exhibits" aria-labelledby="connected-title">
+      <div class="experience-heading">
+        <h2 id="connected-title">延伸展示</h2>
+        <p>真實 AI 與組員系統各有獨立體驗入口。</p>
+      </div>
+      <ul class="experience-roles experience-connected">
+        <li>
+          <div class="experience-card-top"><span class="task-icon" aria-hidden="true">✧</span><span class="tag">主持人協助</span></div>
+          <h3>真實 AI 駕駛艙</h3>
+          <p>在主持人監督下體驗 Gemini 分析與問答。可使用駕駛艙本機資料或匯入展示快照。若服務暫停，可返回店長工作台體驗本機分析。</p>
+          <a class="logout experience-link" href="https://hongmao-ai-cockpit.pages.dev/" target="_blank" rel="noopener noreferrer">開啟駕駛艙（新分頁） <span aria-hidden="true">↗</span></a>
+        </li>
+        <li>
+          <div class="experience-card-top"><span class="task-icon" aria-hidden="true">▦</span><span class="tag">店長展示入口</span></div>
+          <h3>組員既有系統</h3>
+          <p>從店長工作台前往營運儀表板與排班管理。外部共用展示資料與本機工作台分開。</p>
+          <a class="logout experience-link" href="./staff.html?experience=manager#manager-partners">查看組員系統 <span aria-hidden="true">→</span></a>
+        </li>
+      </ul>
+    </section>
+
+    <aside class="experience-safety" aria-labelledby="safety-title">
+      <h2 id="safety-title">展示資料與操作安全</h2>
+      <p>本機自由體驗與情境使用虛構資料，不會發送通知。情境可在工作台一鍵重置；自由體驗可從店長的管理設定恢復。外部共用展示資料請依各系統指引操作。</p>
+    </aside>
+  </main>
+</body>
+</html>
