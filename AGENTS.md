@@ -45,7 +45,7 @@
 
 - 企業情境的虛構種子由 `assets/demo-scenarios.js` 管理。情境資料只存於本分頁的 V2 `sessionStorage` 專用鍵，分析結果只留在記憶體。重置只還原目前情境，結束只清除該分頁情境資料，不清除自由體驗、V1 或其他系統的資料。
 
-- G.2 快照交接只使用手動 JSON，限現有展示 Schema v1 與固定的來源欄位。預覽、採用與送出分開。匯入僅在記憶體保存，不可作為授權。若修改 Edge 請求契約，重新執行 `node scripts/build-n8n-validator.mjs` 產生兩個驗證器。
+- 快照交接支援核定雙站間的一次性視窗握手及手動 JSON 備援，限現有展示 Schema v1 與固定的來源欄位。預覽、採用與送出分開。匯入僅在記憶體保存，不可作為授權。若修改 Edge 請求契約，重新執行 `node scripts/build-n8n-validator.mjs` 產生兩個驗證器。
 
 ## 測試與交接
 

@@ -12,7 +12,7 @@ const assets = [
   'staff.css', 'exhibition.css', 'smart-tasks.css', 'appointment-reminders.css',
   'staff.js', 'demo-data.js', 'demo-operations.js', 'demo-scenarios.js', 'scenario-workbench.js',
   'smart-tasks.js', 'smart-task-center.js', 'partner-systems.js',
-  'ai-snapshot.js', 'ai-snapshot-contract.js', 'ai-snapshot-handoff.js', 'ai-snapshot-export.js',
+  'ai-snapshot.js', 'ai-snapshot-contract.js', 'ai-snapshot-handoff.js', 'ai-snapshot-channel.js', 'ai-snapshot-export.js',
   'ai-service.js', 'ai-ui.js', 'appointment-reminder-demo.mjs', 'appointment-reminders-ui.mjs'
 ];
 const files = {

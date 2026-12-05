@@ -55,7 +55,7 @@ function createCockpitAuth(onChange) {
     clearTimeout(expiryTimer);
     signInRequest?.abort();
     signInRequest = null;
-    onChange(null, reason);
+    onChange(null, reason, true);
     return token;
   }
 
@@ -109,7 +109,9 @@ function createCockpitAuth(onChange) {
   };
 }
 
-const cockpitAuth = createCockpitAuth((expiresAt, reason) => {
+const cockpitSnapshotReceiver = createCockpitSnapshotReceiver(cockpitConfigured, () => !cockpitPanel.hidden);
+const cockpitAuth = createCockpitAuth((expiresAt, reason, cleared) => {
+  if (cleared) cockpitSnapshotReceiver.clear();
   const signedIn = expiresAt !== null;
   cockpitPanel.hidden = !signedIn;
   cockpitLogout.hidden = !signedIn;
@@ -121,6 +123,7 @@ const cockpitAuth = createCockpitAuth((expiresAt, reason) => {
   if (signedIn) {
     aiConnection.textContent = '主持人已登入。首次分析由服務端驗證管理權限。';
     aiRunButton.focus();
+    cockpitSnapshotReceiver.showPending();
   }
   localStatus(cockpitLoginStatus, reason, Boolean(reason));
 });

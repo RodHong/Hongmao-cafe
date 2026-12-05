@@ -37,10 +37,11 @@ const cockpitHandoff = (() => {
     aiShowBusy(aiBusy);
   }
 
-  function renderFile() {
+  function renderFile(method) {
     const { snapshot } = file;
     const fields = [
-      ['檔案來源（展示標示）', snapshotHandoff.sourceLabel(file)],
+      ['交接方式', method],
+      ['快照來源（展示標示）', snapshotHandoff.sourceLabel(file)],
       ['展示情境', snapshotHandoff.scenarioLabel(file)],
       ['擷取時間（台北）', aiFormatTime(snapshot.capturedAt)],
       ['到期時間（台北）', aiFormatTime(new Date(snapshotHandoff.expiresAt(file)).toISOString())],
@@ -62,6 +63,19 @@ const cockpitHandoff = (() => {
     timer = setTimeout(markExpired, snapshotHandoff.expiresAt(file) - Date.now());
   }
 
+  function stage(nextFile, method) {
+    clear();
+    file = nextFile;
+    state = 'pending';
+    mode.textContent = '等待核對匯入快照，分析已暫停。';
+    reset.hidden = false;
+    resetAiResults();
+    renderFile(method);
+    refreshAiMetadata();
+    localStatus(status, '請主持人核對來源及摘要，再採用快照。');
+    accept.focus();
+  }
+
   select.addEventListener('click', () => input.click());
 
   input.addEventListener('change', async () => {
@@ -79,9 +93,7 @@ const cockpitHandoff = (() => {
       if (selected.size > snapshotHandoff.maxBytes) throw new snapshotHandoff.HandoffError('size');
       const bytes = await selected.arrayBuffer();
       if (reading !== revision) return;
-      file = snapshotHandoff.decode(bytes);
-      renderFile();
-      localStatus(status, '請主持人核對來源及摘要，再採用快照。');
+      stage(snapshotHandoff.decode(bytes), '手動 JSON');
     } catch (error) {
       if (reading !== revision) return;
       mode.textContent = '匯入未完成，分析已暫停。';
@@ -115,6 +127,7 @@ const cockpitHandoff = (() => {
 
   return {
     clear,
+    stage,
     get canRun() { return state === 'local' || state === 'imported'; },
     get source() {
       if (state === 'local') return '駕駛艙本機展示資料';

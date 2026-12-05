@@ -16,6 +16,8 @@
   <script src="./assets/ai-service.js" defer></script>
   <script src="./assets/ai-snapshot-import.js" defer></script>
   <script src="./assets/ai-ui.js" defer></script>
+  <script src="./assets/ai-snapshot-channel.js" defer></script>
+  <script src="./assets/ai-snapshot-receiver.js" defer></script>
   <script src="./assets/ai-cockpit.js" defer></script>
 </head>
 <body class="cockpit">
@@ -52,13 +54,14 @@
         <input id="cockpit-password" type="password" required maxlength="256" autocomplete="off">
         <button class="primary" id="cockpit-sign-in" type="submit">主持人登入</button>
       </form>
+      <p id="cockpit-snapshot-notice" class="data-status" role="status" hidden></p>
       <p id="cockpit-login-status" class="data-status" role="status" hidden></p>
     </section>
     <div id="cockpit-workspace" hidden>
       <section class="panel cockpit-handoff" aria-labelledby="handoff-title">
         <div class="section-heading"><h2 id="handoff-title">營運快照來源</h2><span class="tag">虛構展示資料</span></div>
         <p id="handoff-mode" role="status">目前使用駕駛艙本機展示資料。</p>
-        <p class="muted" id="handoff-help">可匯入 30 分鐘內的展示 JSON（上限 32 KiB）。核對來源與摘要後，再選擇分析或問答。</p>
+        <p class="muted" id="handoff-help">可從展示站一鍵交接，或手動匯入 30 分鐘內的展示 JSON（上限 32 KiB）。請先核對來源與摘要，再採用快照。</p>
         <div>
           <button class="logout" type="button" id="handoff-select" aria-describedby="handoff-help">匯入 AI 營運快照</button>
           <input type="file" id="handoff-file" accept=".json,application/json" hidden>

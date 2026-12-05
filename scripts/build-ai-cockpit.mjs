@@ -13,7 +13,7 @@ const files = {
   ...Object.fromEntries([
     'staff.css', 'ai-cockpit.css', 'ai-cockpit-config.js', 'ai-cockpit.js',
     'demo-data.js', 'demo-operations.js', 'ai-snapshot.js', 'ai-snapshot-contract.js',
-    'ai-snapshot-handoff.js', 'ai-snapshot-import.js', 'ai-service.js', 'ai-ui.js'
+    'ai-snapshot-handoff.js', 'ai-snapshot-import.js', 'ai-snapshot-channel.js', 'ai-snapshot-receiver.js', 'ai-service.js', 'ai-ui.js'
   ].map(name => ['assets/' + name, 'assets/' + name]))
 };
 for (const [source, output] of Object.entries(files)) {

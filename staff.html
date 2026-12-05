@@ -20,6 +20,7 @@
   <script src="./assets/smart-tasks.js" defer></script>
   <script src="./assets/smart-task-center.js" defer></script>
   <script src="./assets/staff.js" defer></script>
+  <script src="./assets/ai-snapshot-channel.js" defer></script>
   <script src="./assets/ai-snapshot-export.js" defer></script>
 </head>
 <body>
@@ -106,6 +107,7 @@
           <div class="scenario-metrics" id="scenario-metrics"></div>
           <button class="logout" id="scenario-reset" type="button">一鍵重置本情境</button>
           <div class="ai-actions">
+            <button class="logout" data-snapshot-send="scenario" type="button">交由 Gemini 智慧分析</button>
             <button class="logout" data-snapshot-export="scenario" type="button">匯出 AI 營運快照</button>
             <p class="data-status" data-snapshot-export-status role="status" hidden></p>
           </div>
@@ -203,6 +205,7 @@
               </details>
               <div class="ai-actions">
                 <button class="primary ai-run" id="ai-run" type="button">產生最新營運分析</button>
+                <button class="logout" data-snapshot-send="manager" type="button">交由 Gemini 智慧分析</button>
                 <button class="logout" data-snapshot-export="manager" type="button">匯出 AI 營運快照</button>
                 <p class="data-status" data-snapshot-export-status role="status" hidden></p>
                 <button class="logout" id="ai-retry" type="button" hidden>重新分析</button>
