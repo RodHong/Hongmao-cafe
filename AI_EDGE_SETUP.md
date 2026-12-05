@@ -59,9 +59,9 @@ rollback;
 
 ## 4. 部署 Edge Function，保持停用
 
-1. 在 **Edge Functions → Secrets** 先設定 `HONGMAO_V2_AI_ENABLED=false` 和 `HONGMAO_V2_AI_ACCEPT_REPLENISHMENTS=false`。可在沒有 DB 密碼或 n8n 金鑰的情況下部署停用版本。
-2. 在 **Edge Functions → Deploy a new function → Via Editor** 建立 slug `hongmao-v2-ai`，以交付包中單一檔案 `edge-dashboard/index.mjs` 的完整內容取代編輯器預設 `index.ts`。該檔由以下四個原始檔打包，保留固定版本的 PostgreSQL 套件匯入。部署後在該函式的 **Details** 關閉舊版 **Verify JWT with legacy secret** 閘道檢查，使應用自己的精確 CORS 預檢及 Auth 驗證能執行。正式 AI 開關此時仍為 false。JWT 由函式呼叫指定 V2 Auth 的 `/auth/v1/user` 驗證，隨後再驗證角色與工作階段。[Supabase Dashboard 部署說明](https://supabase.com/docs/guides/functions/quickstart-dashboard)
-3. CLI 可作為 Dashboard 編輯器的替代部署方式。在專案 repo 根目錄，以已獲授權的 Supabase CLI 執行下方單一函式部署指令，核對目標 ref。下載交付包時，將四個來源檔一起保留在原路徑。兩種部署方式擇一。
+1. 在 **Edge Functions → Secrets** 先設定 `HONGMAO_V2_AI_ENABLED=false` 和 `HONGMAO_V2_AI_ACCEPT_REPLENISHMENTS=false`。可在沒有 DB CA、密碼或 n8n 金鑰的情況下部署停用版本。
+2. 在 **Edge Functions → Deploy a new function → Via Editor** 建立 slug `hongmao-v2-ai`，以 [Dashboard 單檔](edge-dashboard/index.mjs) 的完整內容取代編輯器預設 `index.ts`。該檔由下列原始檔打包，保留固定版本的 PostgreSQL 套件匯入。部署後在該函式的 **Details** 關閉舊版 **Verify JWT with legacy secret** 閘道檢查，使應用自己的精確 CORS 預檢及 Auth 驗證能執行。正式 AI 開關此時仍為 false。JWT 由函式呼叫指定 V2 Auth 的 `/auth/v1/user` 驗證，隨後再驗證角色與工作階段。[Supabase Dashboard 部署說明](https://supabase.com/docs/guides/functions/quickstart-dashboard)
+3. CLI 可作為 Dashboard 編輯器的替代部署方式。在專案 repo 根目錄，以已獲授權的 Supabase CLI 執行下方單一函式部署指令，核對目標 ref。從交付版本取得全部來源檔並保留原路徑。兩種部署方式擇一。
 
 ```sh
 supabase functions deploy hongmao-v2-ai --project-ref fmaucoicgolaiwojdiiz --no-verify-jwt
@@ -70,6 +70,7 @@ supabase functions deploy hongmao-v2-ai --project-ref fmaucoicgolaiwojdiiz --no-
 | 完整來源檔 | 用途 |
 | --- | --- |
 | [index.ts](supabase/functions/hongmao-v2-ai/index.ts) | Hosted 專案、Auth、TLS PostgreSQL 及 n8n 流量。 |
+| [database-tls.mjs](supabase/functions/hongmao-v2-ai/database-tls.mjs) | 解析資料庫 CA，設定嚴格 TLS 與主機名稱。 |
 | [isolation.mjs](supabase/functions/hongmao-v2-ai/isolation.mjs) | 專案與專用 DB 連線格式檢查。 |
 | [handler.mjs](supabase/functions/hongmao-v2-ai/handler.mjs) | CORS、逾時、入場限制、上游請求及錯誤。 |
 | [contract.mjs](supabase/functions/hongmao-v2-ai/contract.mjs) | Schema v1、匿名展示資料白名單、數值核算。 |
@@ -77,7 +78,8 @@ supabase functions deploy hongmao-v2-ai --project-ref fmaucoicgolaiwojdiiz --no-
 從來源重製 Dashboard 檔案（Deno 2.9）：
 
 ```sh
-deno bundle --platform deno --external 'npm:postgres@3.4.7' --no-lock   --output ./edge-dashboard.mjs supabase/functions/hongmao-v2-ai/index.ts
+deno bundle --platform deno --external 'npm:postgres@3.4.7' --no-lock \
+  --output edge-dashboard/index.mjs supabase/functions/hongmao-v2-ai/index.ts
 ```
 
 ## 5. Secrets 與後續分階段驗收
@@ -89,12 +91,21 @@ deno bundle --platform deno --external 'npm:postgres@3.4.7' --no-lock   --output
 | `HONGMAO_V2_AI_ACCEPT_REPLENISHMENTS` | `false`。非空補貨狀態已通過 C.3c n8n 測試，仍須在 V2 全鏈路驗收後才能開啟。 |
 | `HONGMAO_V2_AI_AUTH_PUBLISHABLE_KEY` | V2 的 Publishable Key，格式 `sb_publishable_…`。於 Dashboard 取得，不用 legacy anon JWT 或 service role。 |
 | `HONGMAO_V2_AI_DATABASE_URL` | 儲存專用 runtime DSN。Direct 範例 `postgresql://hongmao_v2_ai_runtime:<encoded-password>@db.fmaucoicgolaiwojdiiz.supabase.co:5432/postgres`。Transaction pooler 範例 `postgresql://hongmao_v2_ai_runtime.fmaucoicgolaiwojdiiz:<encoded-password>@<V2-region-host>.pooler.supabase.com:6543/postgres`。請用 Dashboard **Connect** 提供的實際 V2 host。密碼需 URL 編碼，不加 URL query。TLS 必須驗證伺服器憑證。 |
+| `HONGMAO_V2_AI_DATABASE_CA_PEM` | 必填。從指定 V2 專案 **Database Settings → SSL Configuration → Download Certificate** 取得官方 CA，將完整 PEM 存入 **Edge Functions → Secrets**。接受實際換行或字面 `\n`，可包含多張 CA 憑證。保留 BEGIN／END CERTIFICATE，請勿附加私鑰或其他檔案內容。 |
 | `HONGMAO_V2_AI_ALLOWED_ORIGINS` | 明確核准的 HTTPS 測試 origin，逗號分隔，不帶路徑、尾斜線或萬用字元。 |
 | `HONGMAO_V2_AI_WEBHOOK_URL` | `https://darkhong.app.n8n.cloud/webhook-test/hongmao-v2-ai-test`。 |
 | `HONGMAO_V2_AI_WEBHOOK_KEY` | 專案負責人在 Dashboard Secrets 設定，作為服務端 `X-Hongmao-AI-Key`。16–256 字元，只收英數、底線與連字號。勿放入 SQL Editor、原始碼或對話。 |
 | `HONGMAO_V2_AI_UPSTREAM_MODE` | 以 n8n Schema v1 實際模式為準，只接受 `test` 或 `gemini-test`。 |
 
 未列出的 Supabase 內建服務角色金鑰與管理連線只保留給平台管理用途。移除舊草案的 `HONGMAO_V2_AI_AUTH_ORIGIN` 設定需求，Auth 來源固定於 V2 專案。
+
+### T07-C.3f 更新已部署的 V2 函式
+
+1. 開啟 ref 為 `fmaucoicgolaiwojdiiz` 的 Dashboard，核對 `HONGMAO_V2_AI_ENABLED=false`，新增前述 CA Secret。沿用現有 V2 專用 runtime 的 DSN，保持與 Dashboard **Connect → Transaction pooler** 一致的 DNS host、6543 埠和角色。DSN 不加 `sslmode`、`sslrootcert` 或其他 query 參數。
+2. 在 **Edge Functions → hongmao-v2-ai** 開啟現有函式的程式碼編輯器，用本次提交的 [Dashboard 單檔](edge-dashboard/index.mjs) 更新現有 `index.ts` 並儲存部署。保留現有 slug、Auth 設定、來源白名單與停用開關。已驗收的 migration、ACL、測試帳號及角色均沿用。
+3. 以下方停用測試重跑 204／503／403。這些狀態只能驗證 CORS 與服務停用，停用時不會嘗試資料庫連線。負責人先前用 `postgres:18` 的 psql 從新加坡 transaction pooler 執行 `verify-full`，系統 CA 驗證失敗，指定 Dashboard CA 後已完成 TLS 1.3。Supabase Hosted Edge 使用新版程式與 CA 的實際握手仍待另行核准的驗收。驗收前保持停用。
+
+postgres.js 3.4.7 的 npm 入口會把 `ssl` 物件傳給 Node 相容層的 `tls.connect()`。程式先以 `node:crypto` 解析 PEM 並核對 CA 類型，再傳入 `ca`、從已驗證 DSN 取得的 `servername` 與 `rejectUnauthorized: true`。CA 缺漏或格式錯誤時回覆通用 503。TLS 握手失敗會停止入場驗證，不會呼叫 n8n 或回傳／記錄憑證、DSN 或密碼。Deno 2.9.6 已通過本機 PostgreSQL wire TLS 測試，托管 runtime 版本及實際 Supavisor 連線仍需驗收。[Supabase PostgreSQL SSL](https://supabase.com/docs/guides/platform/ssl-enforcement) · [postgres.js 3.4.7 TLS 實作](https://github.com/porsager/postgres/blob/v3.4.7/src/connection.js) · [Deno Node TLS API](https://docs.deno.com/api/node/tls/)
 
 **停用部署驗收。** 只設定核准的測試 origin，`HONGMAO_V2_AI_ENABLED` 維持 false。用同一 origin 發送 POST 應得 503 `UNAVAILABLE`，不需要真實 JWT 或 n8n 聆聽。非核准 origin 須得 403 且沒有 `Access-Control-Allow-Origin`。允許來源的合法預檢應得 204。OPTIONS 只驗證 CORS，不能進入 AI 工作流。
 
@@ -108,7 +119,7 @@ curl -i -X POST "$edge" -H "Origin: $origin" -H 'Content-Type: application/json'
 curl -i -X POST "$edge" -H 'Origin: https://blocked.example.org' -H 'Content-Type: application/json' -d '{}'
 ```
 
-**後續驗收階段才可建測試身分及 DB 登入。** 從 V2 Dashboard **Authentication → Users** 建立受控測試帳號，使用已核准的私有聯絡方式。切勿把展示角色、網址參數或帳號 metadata 當成授權。以原部署角色在 SQL Editor 執行下列交易，UUID 改成核准的 V2 Auth UUID。
+**首次部署需要建立測試身分及 DB 登入時。** T07-C.3f 的 V2 已完成這兩項，更新函式時跳過本段。從 V2 Dashboard **Authentication → Users** 建立受控測試帳號，使用已核准的私有聯絡方式。切勿把展示角色、網址參數或帳號 metadata 當成授權。以原部署角色在 SQL Editor 執行下列交易，UUID 改成核准的 V2 Auth UUID。
 
 ```sql
 begin;

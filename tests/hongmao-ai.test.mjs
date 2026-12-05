@@ -198,3 +198,17 @@ test('hosted Edge and its deployment ID must both belong to the dedicated V2 pro
     [v2ProjectOrigin, '']
   ]) assert.equal(approvedHostedProject(origin, id), false);
 });
+
+test('database TLS failures return a generic 503 before calling n8n', async () => {
+  const { handler, calls } = fixture({
+    claim: async () => {
+      throw new Error('certificate verification failed: postgres://fixture:fixture@db.invalid/postgres');
+    }
+  });
+  const response = await handler(request());
+  assert.equal(response.status, 503);
+  assert.deepEqual((await response.json()).error, {
+    code: 'UNAVAILABLE', message: '使用限制暫時無法驗證。'
+  });
+  assert.deepEqual(calls, { upstream: 0, claims: 1, complete: 0 });
+});

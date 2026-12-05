@@ -18,8 +18,9 @@
 | T07-C.3 AI 中介層及 Gemini 測試準備 | 本地驗證完成，未啟用 | Edge Function、展示資料契約、伺服器角色及入場控制、前端測試／備援模式。 |
 | T07-C.3c 非空補貨測試 | 負責人確認完成 | n8n 回 HTTP 200，Gemini 辨識既有補貨申請並避免重複叫貨。 |
 | T07-C.3d 共用 Supabase 邏輯隔離 | 隔離設計完成，遠端部署受阻 | 評估共用 Auth／DB；預設 hosted 專案級密鑰注入不符合 V2 執行隔離。 |
-| T07-C.3e 獨立 Supabase 託管方案 | 程式、手冊與本機驗證完成 | 只允許 `fmaucoicgolaiwojdiiz`，V2 preflight 回報自動 RLS 函式的 PUBLIC EXECUTE，前三組結果待補查，暫停 migration。 |
-| T07-C.3f～g | 待隔離部署與實際驗收 | V2 Auth、DB TLS/pooler、n8n 與受控前端接入均待驗證。 |
+| T07-C.3e 獨立 Supabase 託管方案 | 負責人已完成停用部署與驗收 | ACL 修正、回滾演練、preflight、migration 權限及停用 Edge 的 HTTP 驗收通過。 |
+| T07-C.3f Hosted Edge DB TLS | 自訂 CA 本機驗證通過 | 負責人已用官方 CA 透過 psql 驗證 pooler TLS 1.3。新版 Hosted Edge 握手待驗收。 |
+| T07-C.3g | 待隔離驗收 | V2 Auth 與 Hosted Edge 連線、n8n、Gemini 及受控前端接入。 |
 | T07-D 企業情境體驗 | 初步驗收通過，已推送 `53f464e` | 四情境、分頁隔離、即時差異與一鍵重置；真實 AI 維持關閉。 |
 | T07-D.1 跨組營運及排班入口 | 本機完成，待驗收 | 只在展示店長介面顯示經組員確認的新分頁連結，與 V2 本機情境隔離。 |
 
@@ -359,3 +360,11 @@ T02 建立清單並執行靜態核對。下列互動案例留待瀏覽器回歸�
 
 - 負責人回報獨立 V2 專案的末組 preflight 發現 `public.rls_auto_enable()` 有 PUBLIC EXECUTE，尚未套用 migration。新版 preflight 將四組結果放在一列。前三組待負責人重查，函式實際型別、擁有者及相依性也待唯讀診斷。
 - 增加自動 RLS 函式的唯讀診斷與獨立 ACL 演練流程。部署文件記錄精確權限變更及回復條件，保持原資料庫 migration、runtime 權限閘門與 V2 回滾 SQL。
+
+
+## T07-C.3f 資料庫 TLS 憑證補強
+
+- 專案負責人回報實測：獨立 V2 已完成 ACL 修正與回滾演練，preflight、migration、資料表／角色／函式權限驗收及 Edge 部署均通過。核准來源的 CORS 預檢 204、停用 POST 503、未核准來源 403。測試店長已加入 `manager_allowlist`，專用 runtime 已設定密碼並允許 LOGIN。
+- 負責人使用 Docker `postgres:18` 的 psql 透過新加坡 transaction pooler（6543）。`verify-full` 搭配 `sslrootcert=system` 無法驗證憑證，改用 Dashboard 官方 CA 後完成 TLS 1.3。連線驗證 `current_user` 和 `session_user` 都是 `hongmao_v2_ai_runtime`，`private_schema_usage=true`、`auth_schema_usage=false`。
+- `HONGMAO_V2_AI_DATABASE_CA_PEM` 成為新版啟用必要條件。資料庫 TLS 驗證信任鏈與 DSN 主機名稱。CA 缺漏、格式錯誤或握手失敗皆安全拒絕，回應不含憑證或連線秘密。同步更新 Dashboard 單檔及部署手冊。
+- 本機 Deno 2.9.6 與 postgres.js 3.4.7 通過有效 CA、錯誤信任鏈、錯誤主機名稱、無效 PEM 與 503 錯誤去敏測試。負責人既有的 psql 驗收與新版 Hosted Edge 握手為不同驗收。新版遠端部署、Hosted Edge 實際 TLS、Auth 與 n8n 全鏈路待後續核准，AI 維持停用。

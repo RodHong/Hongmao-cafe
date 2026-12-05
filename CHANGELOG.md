@@ -1,5 +1,11 @@
 # 版本變更紀錄
 
+## T07-C.3f Supabase Edge 資料庫 TLS（2026-12-05）
+
+- 新增必要的 `HONGMAO_V2_AI_DATABASE_CA_PEM`，使用 Dashboard 官方 CA 驗證資料庫憑證與 DSN 主機名稱。缺少有效 CA 或握手失敗時回通用 503。
+- 更新 Dashboard 部署單檔與操作手冊。Deno 的 PostgreSQL TLS 本機測試及 Node API 回歸測試通過。
+- 記錄負責人已完成的遠端停用部署與 psql TLS 1.3 驗收。新版 Hosted Edge TLS 待驗證，AI 保持停用。
+
 ## T07-C.3e 自動 RLS 部署前排查（2026-12-05）
 
 - 唯讀 preflight 改成單列四欄，供 Dashboard 一次檢視。新增自動 RLS 函式、ACL 及事件觸發器的唯讀診斷與單一 ACL 的回滾演練說明。

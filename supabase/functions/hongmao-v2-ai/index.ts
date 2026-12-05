@@ -1,5 +1,6 @@
 import postgres from 'npm:postgres@3.4.7';
 import { createHandler } from './handler.mjs';
+import { databaseTlsOptions } from './database-tls.mjs';
 import { approvedHostedProject, dedicatedDatabaseUrl, v2ProjectOrigin, v2ProjectRef } from './isolation.mjs';
 
 const env = (name: string) => Deno.env.get(name) ?? '';
@@ -17,6 +18,7 @@ function parseOrigin(value: string) {
 const hostedV2 = approvedHostedProject(env('SUPABASE_URL'), env('DENO_DEPLOYMENT_ID'));
 const authKey = env('HONGMAO_V2_AI_AUTH_PUBLISHABLE_KEY');
 const databaseUrl = dedicatedDatabaseUrl(env('HONGMAO_V2_AI_DATABASE_URL'), v2ProjectRef);
+const databaseTls = databaseTlsOptions(databaseUrl, env('HONGMAO_V2_AI_DATABASE_CA_PEM'));
 const webhookKey = env('HONGMAO_V2_AI_WEBHOOK_KEY');
 const webhookUrl = env('HONGMAO_V2_AI_WEBHOOK_URL');
 const upstreamMode = env('HONGMAO_V2_AI_UPSTREAM_MODE');
@@ -29,7 +31,7 @@ const approvedTestUrl = 'https://darkhong.app.n8n.cloud/webhook-test/hongmao-v2-
 const config = {
   origins,
   enabled: hostedV2 && env('HONGMAO_V2_AI_ENABLED') === 'true' &&
-    Boolean(databaseUrl && /^sb_publishable_[\w-]+$/.test(authKey)) &&
+    Boolean(databaseTls && /^sb_publishable_[\w-]+$/.test(authKey)) &&
     /^[A-Za-z0-9_-]{16,256}$/.test(webhookKey) && webhookUrl === approvedTestUrl &&
     ['test', 'gemini-test'].includes(upstreamMode) &&
     origins.length > 0 && origins.length === configuredOrigins.length,
@@ -39,8 +41,8 @@ const config = {
   timeoutMs: 25_000
 };
 
-const sql = config.enabled && databaseUrl ? postgres(databaseUrl, {
-  ssl: { rejectUnauthorized: true },
+const sql = config.enabled && databaseUrl && databaseTls ? postgres(databaseUrl, {
+  ssl: databaseTls, debug: false, onnotice: () => {},
   prepare: false, max: 1, connect_timeout: 3, idle_timeout: 10
 }) : null;
 

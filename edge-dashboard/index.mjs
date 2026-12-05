@@ -352,6 +352,26 @@ function createHandler({ config: config2, identify: identify2, claim, complete, 
   };
 }
 
+// supabase/functions/hongmao-v2-ai/database-tls.mjs
+import { X509Certificate } from "node:crypto";
+var certificateBlock = /-----BEGIN CERTIFICATE-----\n(?:[A-Za-z0-9+/=]+\n)+-----END CERTIFICATE-----/g;
+function databaseTlsOptions(databaseUrl2, caPem) {
+  if (!databaseUrl2 || typeof caPem !== "string" || caPem.length > 32768) return null;
+  const bundle = caPem.replaceAll("\\n", "\n").replaceAll("\r\n", "\n").trim();
+  const certificates = bundle.match(certificateBlock);
+  if (!certificates || bundle.replace(certificateBlock, "").trim() !== "") return null;
+  try {
+    if (!certificates.every((pem) => new X509Certificate(pem).ca)) return null;
+    return {
+      ca: certificates,
+      servername: new URL(databaseUrl2).hostname,
+      rejectUnauthorized: true
+    };
+  } catch {
+    return null;
+  }
+}
+
 // supabase/functions/hongmao-v2-ai/isolation.mjs
 var v2ProjectRef = "fmaucoicgolaiwojdiiz";
 var v2ProjectOrigin = "https://" + v2ProjectRef + ".supabase.co";
@@ -391,6 +411,7 @@ function parseOrigin(value) {
 var hostedV2 = approvedHostedProject(env("SUPABASE_URL"), env("DENO_DEPLOYMENT_ID"));
 var authKey = env("HONGMAO_V2_AI_AUTH_PUBLISHABLE_KEY");
 var databaseUrl = dedicatedDatabaseUrl(env("HONGMAO_V2_AI_DATABASE_URL"), v2ProjectRef);
+var databaseTls = databaseTlsOptions(databaseUrl, env("HONGMAO_V2_AI_DATABASE_CA_PEM"));
 var webhookKey = env("HONGMAO_V2_AI_WEBHOOK_KEY");
 var webhookUrl = env("HONGMAO_V2_AI_WEBHOOK_URL");
 var upstreamMode = env("HONGMAO_V2_AI_UPSTREAM_MODE");
@@ -399,7 +420,7 @@ var origins = configuredOrigins.map(parseOrigin).filter((value) => Boolean(value
 var approvedTestUrl = "https://darkhong.app.n8n.cloud/webhook-test/hongmao-v2-ai-test";
 var config = {
   origins,
-  enabled: hostedV2 && env("HONGMAO_V2_AI_ENABLED") === "true" && Boolean(databaseUrl && /^sb_publishable_[\w-]+$/.test(authKey)) && /^[A-Za-z0-9_-]{16,256}$/.test(webhookKey) && webhookUrl === approvedTestUrl && [
+  enabled: hostedV2 && env("HONGMAO_V2_AI_ENABLED") === "true" && Boolean(databaseTls && /^sb_publishable_[\w-]+$/.test(authKey)) && /^[A-Za-z0-9_-]{16,256}$/.test(webhookKey) && webhookUrl === approvedTestUrl && [
     "test",
     "gemini-test"
   ].includes(upstreamMode) && origins.length > 0 && origins.length === configuredOrigins.length,
@@ -408,9 +429,10 @@ var config = {
   upstreamMode,
   timeoutMs: 25e3
 };
-var sql = config.enabled && databaseUrl ? postgres(databaseUrl, {
-  ssl: {
-    rejectUnauthorized: true
+var sql = config.enabled && databaseUrl && databaseTls ? postgres(databaseUrl, {
+  ssl: databaseTls,
+  debug: false,
+  onnotice: () => {
   },
   prepare: false,
   max: 1,
