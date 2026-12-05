@@ -1,2 +1,2 @@
 7022a46b1ab82661412c72335e7e04dbad5898200c99fad4b768ce4a2168d3f5  hongmao-v2-exhibition.zip
-68a409e0b178bb578e89d61fe23ee10c87102d0b730dfe8009482c2156d188f7  hongmao-ai-cockpit.zip
+8fd90b824df831d4e75c13eeb7ca44072ce492b6c3f16e3a67e772ace416becd  hongmao-ai-cockpit.zip
