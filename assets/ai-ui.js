@@ -1,5 +1,6 @@
 'use strict';
 
+const aiIsCockpit = document.documentElement.dataset.aiMode === 'cockpit';
 const aiHistoryKey = 'hongmao.exhibition.ai-test.last-success.v1';
 const aiClock = new Intl.DateTimeFormat('zh-TW', {
   timeZone: 'Asia/Taipei', dateStyle: 'medium', timeStyle: 'medium'
@@ -36,24 +37,29 @@ let aiBusy = false;
 let aiSession = 0;
 let aiLastAnalysis = readAiHistory();
 let aiGeminiClient = null;
+let aiActiveRequest = null;
 
-// Integration point for a future authenticated Supabase session controller.
-// No client is attached to the exhibition login.
-function setAiGeminiTestSession(getAccessToken) {
+function aiCanRun() {
+  return aiIsCockpit ? Boolean(aiGeminiClient) : Boolean(account?.canManage) && !managerPanel.hidden;
+}
+
+// A real session is supplied only by the isolated cockpit controller.
+function setAiGeminiTestSession(getAccessToken, config = aiConfig) {
   clearAiSession();
-  aiGeminiClient = aiConfig.endpoint && typeof getAccessToken === 'function'
-    ? createGeminiTestClient(getAccessToken) : null;
+  aiGeminiClient = config.endpoint && typeof getAccessToken === 'function'
+    ? createGeminiTestClient(getAccessToken, config) : null;
   aiConnection.textContent = aiGeminiClient
     ? 'Gemini 真實模型測試入口已設定；只送出本機展示快照，權限由服務端驗證。'
     : aiDisconnected;
-  if (!managerPanel.hidden) refreshAiMetadata();
+  if (aiIsCockpit || !managerPanel.hidden) refreshAiMetadata();
+  aiShowBusy(false);
 }
 
 for (const question of aiPrompts) {
   const button = element('button', question, 'logout');
   button.type = 'button';
   button.addEventListener('click', () => {
-    if (!account?.canManage || managerPanel.hidden) return;
+    if (!aiCanRun()) return;
     aiQuestion.value = question;
     aiQuestionForm.requestSubmit();
   });
@@ -62,7 +68,7 @@ for (const question of aiPrompts) {
 
 function readAiHistory() {
   try {
-    if (demoStore.scenario()) return null;
+    if (aiIsCockpit || demoStore.scenario()) return null;
     const saved = JSON.parse(localStorage.getItem(aiHistoryKey));
     if (!saved || !aiTimestamp(saved.capturedAt) ||
         !(saved.updatedAt === null || aiTimestamp(saved.updatedAt))) return null;
@@ -75,17 +81,27 @@ function readAiHistory() {
 
 function aiShowBusy(value) {
   aiBusy = value;
+  document.querySelector('#ai-progress')?.toggleAttribute('hidden', !value);
+  if (aiIsCockpit) document.querySelector('#manager-analysis').setAttribute('aria-busy', String(value));
   for (const control of [aiRunButton, aiRetryButton, aiAskButton, ...aiPromptList.children]) {
-    control.disabled = value;
+    control.disabled = value || (aiIsCockpit && !aiGeminiClient);
   }
 }
 
 function clearAiSession() {
   aiSession++;
+  aiActiveRequest?.abort();
+  aiActiveRequest = null;
   aiGeminiClient = null;
   aiConnection.textContent = aiDisconnected;
   if (aiLastAnalysis?.mode === 'gemini-test') aiLastAnalysis = readAiHistory();
   aiAnswerMetrics.hidden = true;
+  if (aiIsCockpit) {
+    aiLastAnalysis = null;
+    aiAnswer.textContent = '';
+    aiAnswerMetrics.textContent = '';
+    renderAiHistory(null);
+  }
   aiShowBusy(false);
   aiRetryButton.hidden = true;
   aiQuestionForm.reset();
@@ -150,7 +166,7 @@ function renderAiHistory(updatedAt, sourceAvailable = true) {
 }
 
 async function executeAi(operation) {
-  if (!account?.canManage || managerPanel.hidden || aiBusy) return;
+  if (!aiCanRun() || aiBusy) return;
   const isQuestion = operation === 'question';
   const status = isQuestion ? aiQuestionStatus : aiStatus;
   const question = isQuestion ? aiQuestion.value.trim() : null;
@@ -163,6 +179,8 @@ async function executeAi(operation) {
     aiAnswerMetrics.hidden = true;
   }
   const currentSession = aiSession;
+  aiActiveRequest = new AbortController();
+  const signal = aiActiveRequest.signal;
   aiShowBusy(true);
   localStatus(status, isQuestion ? '正在取得測試問答…' : '正在產生測試分析…');
   try {
@@ -173,7 +191,10 @@ async function executeAi(operation) {
     let result;
     let mode = 'test';
     let usedFallback = false;
-    if (aiGeminiClient && !demoStore.scenario()) {
+    if (aiIsCockpit) {
+      result = await aiGeminiClient.run(request, signal);
+      mode = 'gemini-test';
+    } else if (aiGeminiClient && !demoStore.scenario()) {
       try {
         result = await aiGeminiClient.run(request);
         mode = 'gemini-test';
@@ -187,6 +208,7 @@ async function executeAi(operation) {
     const gemini = mode === 'gemini-test';
     const fallbackNotice = 'AI 服務暫時無法使用，已改用本機規則式備援。';
     if (currentSession !== aiSession) return;
+    if (aiIsCockpit) aiConnection.textContent = 'Gemini 真實模型測試已連線 · 僅使用虛構展示資料。';
     if (isQuestion) {
       aiAnswer.textContent = gemini ? 'Gemini 測試建議（待核對）｜' + result.answer : result.answer;
       if (gemini) {
@@ -212,10 +234,16 @@ async function executeAi(operation) {
     }
   } catch (error) {
     if (currentSession !== aiSession) return;
+    if (aiIsCockpit && [401, 403].includes(error?.httpStatus)) {
+      document.dispatchEvent(new CustomEvent('hongmao-cockpit-auth-rejected', { detail: error.httpStatus }));
+      return;
+    }
     const message = error instanceof AiServiceError ? error.message : '無法產生本機快照，請檢查展示資料。';
+    if (aiIsCockpit) aiConnection.textContent = error?.code === 'DISABLED' ? '服務未啟用' : '分析失敗 · 請查看下方訊息';
     localStatus(status, message + (!isQuestion && aiLastAnalysis ? ' 仍顯示上次成功的紀錄。' : ''), true);
   } finally {
     if (currentSession === aiSession) {
+      aiActiveRequest = null;
       aiShowBusy(false);
       if (!isQuestion) aiRetryButton.hidden = false;
     }

@@ -13,9 +13,10 @@ const aiPriorities = ['high', 'medium', 'low'];
 const aiErrorCodes = ['UNAVAILABLE', 'TIMEOUT', 'INVALID_REQUEST', 'INVALID_RESPONSE', 'RATE_LIMITED', 'UNAUTHORIZED', 'NETWORK'];
 
 class AiServiceError extends Error {
-  constructor(code, message) {
+  constructor(code, message, httpStatus) {
     super(message);
     this.code = code;
+    this.httpStatus = httpStatus;
   }
 }
 
@@ -85,7 +86,7 @@ function validateAiResponse(body, request, expectedMode) {
 
 function createAiClient({ transport, timeoutMs = aiConfig.timeoutMs, mode = 'test' }) {
   return {
-    async run(request) {
+    async run(request, signal) {
       validateAiRequest(request);
       const controller = new AbortController();
       let timer;
@@ -96,7 +97,7 @@ function createAiClient({ transport, timeoutMs = aiConfig.timeoutMs, mode = 'tes
             controller.abort();
           }, timeoutMs);
         });
-        const payload = await Promise.race([transport(request, controller.signal), expired]);
+        const payload = await Promise.race([transport(request, signal ? AbortSignal.any([controller.signal, signal]) : controller.signal), expired]);
         return validateAiResponse(payload, request, mode);
       } catch (error) {
         if (error instanceof AiServiceError) throw error;
@@ -137,20 +138,32 @@ async function aiHttpTransport(request, signal, getAccessToken, config = aiConfi
   const isJson = response.headers.get('Content-Type')?.includes('application/json');
   const body = isJson ? await response.json().catch(() => null) : null;
   if (!response.ok) {
+    const status = response.status;
+    if ([401, 403].includes(status)) throw new AiServiceError('UNAUTHORIZED', '此會話沒有分析服務權限。', status);
+    if (status === 409) throw new AiServiceError('DUPLICATE', '此請求已使用，請核對前一次分析。', status);
+    if (status === 429) {
+      const delay = response.headers.get('retry-after');
+      const wait = /^[1-9]\d{0,2}$/.test(delay ?? '') ? `請在 ${delay} 秒後重試。` : '請等待目前請求完成或稍後重試。';
+      throw new AiServiceError('RATE_LIMITED', '分析頻率受限。' + wait, status);
+    }
+    if (status === 503 && body?.schemaVersion === 1 && body.requestId === null &&
+        body.error?.code === 'UNAVAILABLE' && body.error.message === 'Gemini 測試服務尚未啟用。') {
+      throw new AiServiceError('DISABLED', '真實 AI 尚未啟用，請聯絡展示主持人。', status);
+    }
     if (body?.schemaVersion === 1 && body.requestId === request.requestId &&
-        aiErrorCodes.includes(body.error?.code) && aiText(body.error.message)) return body;
-    if (response.status === 429) throw new AiServiceError('RATE_LIMITED', '分析服務目前已達頻率上限，請稍後再試。');
-    if ([401, 403].includes(response.status)) throw new AiServiceError('UNAUTHORIZED', '此會話沒有分析服務權限。');
+        aiErrorCodes.includes(body.error?.code) && aiText(body.error.message)) {
+      throw new AiServiceError(body.error.code, body.error.message, status);
+    }
     throw new AiServiceError('UNAVAILABLE', '分析服務回應異常，請稍後再試。');
   }
   if (!body) throw new AiServiceError('INVALID_RESPONSE', '服務未回傳有效 JSON。');
   return body;
 }
 
-function createGeminiTestClient(getAccessToken) {
+function createGeminiTestClient(getAccessToken, config = aiConfig) {
   return createAiClient({
-    transport: (request, signal) => aiHttpTransport(request, signal, getAccessToken),
-    mode: 'gemini-test', timeoutMs: aiConfig.geminiTimeoutMs
+    transport: (request, signal) => aiHttpTransport(request, signal, getAccessToken, config),
+    mode: 'gemini-test', timeoutMs: config.geminiTimeoutMs ?? aiConfig.geminiTimeoutMs
   });
 }
 
