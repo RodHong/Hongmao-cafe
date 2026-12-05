@@ -52,7 +52,8 @@ function showView(view) {
   }
 
   refreshDemo();
-  viewTitle.focus({ preventScroll: true });
+  window.dispatchEvent(new Event('hongmao-view-change'));
+  if (document.documentElement.dataset.workbench !== 'spa') viewTitle.focus({ preventScroll: true });
   window.scrollTo(0, 0);
 }
 
@@ -84,7 +85,13 @@ loginForm.addEventListener('submit', event => {
 });
 
 for (const button of viewButtons) {
-  button.addEventListener('click', () => showView(button.dataset.view));
+  button.addEventListener('click', () => {
+    if (document.documentElement.dataset.workbench === 'spa') {
+      location.hash = button.dataset.view === 'manager' ? 'manager-trend' : 'staff-tasks';
+    } else {
+      showView(button.dataset.view);
+    }
+  });
 }
 
 exhibitionRolePicker.addEventListener('click', event => {
@@ -92,6 +99,9 @@ exhibitionRolePicker.addEventListener('click', event => {
   if (!button || !exhibitionSession || !account || button.disabled) return;
   if (moduleDialog.open) moduleDialog.close();
   clearAiSession();
+  if (document.documentElement.dataset.workbench === 'spa') {
+    history.replaceState(null, '', location.pathname + location.search + '#overview');
+  }
   startDemo(button.dataset.exhibitionRole, true);
 });
 
@@ -116,6 +126,10 @@ function endDemo() {
   activeSeries = 'revenue';
   activeDay = demoDates.length - 1;
   history.replaceState(null, '', location.pathname + location.search);
+  if (document.documentElement.dataset.workbench === 'spa') {
+    window.dispatchEvent(new Event('hongmao-workbench-exit'));
+    return;
+  }
   if (returnToExhibition) {
     location.replace(exhibitionReturn.href);
     return;
@@ -159,6 +173,11 @@ function openModule(module) {
   moduleSample.replaceChildren();
   redrawOperations = null;
   const usesService = Boolean(module.serviceView);
+  const reminders = document.querySelector('#workbench-reminders');
+  reminders.hidden = !module.reminders;
+  if (module.reminders && !reminders.hasAttribute('src')) reminders.src = './appointment-reminders.html';
+  moduleDialog.classList.toggle('reminder-dialog', Boolean(module.reminders));
+  moduleDialog.querySelector('.integration-note').hidden = Boolean(module.reminders);
   moduleDialog.classList.toggle('service-dialog', usesService);
   moduleDialog.classList.toggle('operation-dialog', Boolean(module.type));
   moduleSample.hidden = !module.sample;
@@ -203,6 +222,10 @@ function sendServiceSnapshot() {
 window.addEventListener('message', async event => {
   if (event.source !== servicePreview.contentWindow || event.origin !== 'null' ||
       !account || !moduleDialog.open || servicePreview.hidden) return;
+  if (event.data?.type === 'hongmao-demo-close' && Object.keys(event.data).length === 1) {
+    moduleDialog.close();
+    return;
+  }
   const message = event.data;
   if (!message || typeof message !== 'object') return;
   if (message.type === 'hongmao-demo-ready') sendServiceSnapshot();
@@ -239,6 +262,7 @@ navToggle.addEventListener('click', () => {
 });
 
 workspaceNav.addEventListener('click', event => {
+  if (document.documentElement.dataset.workbench === 'spa') return;
   const link = event.target.closest('a');
   if (!link) return;
   if (navToggle.getAttribute('aria-expanded') === 'true' && navToggle.offsetWidth) {
@@ -368,6 +392,7 @@ function refreshDemo() {
   if (!managerPanel.hidden) refreshAiMetadata();
   redrawOperations?.();
   sendServiceSnapshot();
+  window.dispatchEvent(new Event('hongmao-workbench-refresh'));
 }
 
 window.addEventListener(demoEvent, refreshDemo);
@@ -393,7 +418,13 @@ managerPanel.addEventListener('click', event => {
       sample: [['展示數值', metric.format(today[key])], ['展示口徑', metric.description(today)]]
     });
   } else if (button.dataset.management) {
-    openModule(management[button.dataset.management]);
+    const action = button.dataset.management;
+    if (document.documentElement.dataset.workbench === 'spa' &&
+        ['payroll', 'customers', 'stock'].includes(action)) {
+      location.hash = { payroll: 'schedule', customers: 'customers', stock: 'inventory' }[action];
+    } else {
+      openModule(management[action]);
+    }
   }
 });
 
@@ -410,15 +441,16 @@ if (requestedRole.length || requestedScenario.length) {
   // Keep only the scenario ID across in-page links and refresh. The visitor
   // must select a role again after refresh; records remain in this tab.
   if (!sceneReady) demoOptions.delete('scenario');
-  const landing = sceneReady && validRole && requestedRole[0] === 'manager' &&
-    location.hash === '#manager-partners' ? '#manager-partners' : '';
+  const landing = document.documentElement.dataset.workbench === 'spa' ? location.hash
+    : sceneReady && validRole && requestedRole[0] === 'manager' &&
+      location.hash === '#manager-partners' ? '#manager-partners' : '';
   const remainingQuery = demoOptions.toString();
   if (requestedRole.length || !sceneReady) {
     history.replaceState(null, '', location.pathname + (remainingQuery ? '?' + remainingQuery : '') + landing);
   }
   if (sceneReady && validRole) {
     startDemo(requestedRole[0], true);
-    if (landing) {
+    if (landing && document.documentElement.dataset.workbench !== 'spa') {
       const section = document.querySelector(landing);
       section.tabIndex = -1;
       section.focus();

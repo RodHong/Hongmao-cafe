@@ -32,6 +32,7 @@
 | T07-G.2 真實 AI 快照交接 | PM 核准本機交接，遠端 Gemini 移至 T08 | 情境及店長支援 JSON 匯出；駕駛艙採用前預覽與效期檢查。Chromium 四尺寸與版本契約回歸，遠端尚未部署。 |
 | T07-G.3 成果發表整合候選版 | 本機交付，待 T08 部署驗收 | 兩份獨立 Pages 候選包、路徑與外站備援驗證、補貨檢查、PO 手冊及回滾。真實 AI 與遠端部署未操作。 |
 | T08.3a 一鍵營運快照 | 本機完成，兩站更新候選包待 PM 審查 | 精確 origin 與視窗綁定，主持人登入後預覽採用，同一分頁序列重用駕駛艙，手動 JSON 備援。 |
+| T09 單頁式企業營運工作台 | 本機候選，待 PM 驗收 | 展示根路徑 SPA、預約 Modal、跨 origin AI Drawer、雙 ZIP 與 SHA-256。 |
 | T07-D 企業情境體驗 | 初步驗收通過，已推送 `53f464e` | 四情境、分頁隔離、即時差異與一鍵重置；真實 AI 維持關閉。 |
 | T07-D.1 跨組營運及排班入口 | 本機完成，待驗收 | 只在展示店長介面顯示經組員確認的新分頁連結，與 V2 本機情境隔離。 |
 
@@ -469,3 +470,27 @@ T02 建立清單並執行靜態核對。下列互動案例留待瀏覽器回歸�
 - 新版遠端部署及現場裝置驗收尚待 PM 核准。手動開啟的駕駛艙或被瀏覽器隔離的分頁可改用手動 JSON，保留持續 Webhook 收件待辦。
 
 [操作手冊](EXHIBITION_RUNBOOK.md) · [部署包與校驗](releases/t08-3a/README.md)
+
+## T09 開發前盤點與依賴
+
+開發根目錄 `/workspace/Hongmao-cafe-v2`。起點為本地及遠端一致的 `7decba56b42524386cdbdce60c504ce603b4120f`（`v2-redesign`），工作樹乾淨。遠端 `main` 當時為 `78eaa54e2b703d0c728fbf4c42707d182d1550a6`。已閱讀工作規範、狀態、變更紀錄及展覽手冊。
+
+| 入口與相依 | 資料及角色 | T09 路徑與返回 |
+| --- | --- | --- |
+| `exhibition.html`、`exhibition.css`、`demo-scenarios.js` | 公開展示選擇，以 URL 開啟虛構角色 | 原站頁保留。展覽包根路徑直接進入工作台，可於同頁切換角色及情境。 |
+| `staff.html`、`staff.*`、`demo-data.js`、`demo-operations.js`、`scenario-workbench.js` | 自由體驗駐 localStorage，獨立情境駐 sessionStorage。兩種展示角色。現有展覽身分不是正式授權。 | 既有頁、角色及情境 query 保留。根路徑新增 `workbench.js/css`。店員、店長及總覽以 hash 切換。班表、展示薪資、補貨、顧客管理留在頁內；店員看不到營收、管理薪資及顧客管理。 |
+| `smart-task-center.js`、`smart-tasks.js/css` | 本機讀取虛構營運資料，依規則生成各角色任務 | 側欄可查看重要異常，智慧任務工作區及原處理按鈕可回到原操作。 |
+| `service.html` | 原始正式查詢由既有獨立登入保護。展覽包只用展示副本與工作台本機案件。 | 同源沙箱 Modal 與原三分頁；展覽包補上 iframe 內 Escape 返回工作台。原始正式頁未改。 |
+| `appointment-reminders.html`、`appointment-reminders.css`、`appointment-reminders-ui.mjs`、`appointment-reminder-demo.mjs` | 本機虛構預約、明確通知同意、LINE 與備援傳輸替身 | Modal 共用原有展示 UI、重置與歷程，關閉回原焦點。獨立頁仍可返回舊展覽入口。 |
+| `ai-cockpit.html`、`ai-cockpit.*`、`ai-cockpit-config.js`、`ai-service.js`、`ai-ui.js`、`ai-snapshot*.js` | 模擬分析由本機資料提供。真實 AI 由獨立 Supabase Auth、Edge 及 Gemini 驗證；預設停用。 | 根路徑可在持續掛載的跨站 Drawer 使用。獨立駕駛艙、手動 JSON、原先的新分頁握手均保留。 |
+| `partner-systems.js` | 兩個 Apps Script 共用展示，已核准的完整連結只放在店長視圖。店員專用入口待核定。 | 兩站用未登入 HTTP GET 檢查均為 200，回 `X-Frame-Options: SAMEORIGIN` 及 `Content-Security-Policy: frame-ancestors 'self'`，無 Google 登入重導。嵌入被標頭阻擋，第三方 Cookie 下的操作未測試。待組員正式提供可嵌入 origin、身份與測試條件前，沿用新分頁及本機備援。 |
+| `index.html`、`demo.html`、舊顧客風格與資產 | V1 及既有顧客官網 | 原始檔與正式分支保持原狀。只有展示建置輸出的 `index.html` 採工作台。 |
+| `build-exhibition.mjs`、`build-ai-cockpit.mjs`、`build-n8n-validator.mjs` | 兩站以白名單輸出部署資產。驗證器來自既有契約。 | 兩站分開部署。展覽只允許自家既有 iframe 及核定駕駛艙；駕駛艙只允許核定展示 origin 嵌入。CORS、正式 Auth、Edge、n8n 皆沿用。 |
+
+薪資工作區呈現虛構員工的既有時薪與班次，正式薪資與結算仍待整合。T09 未驗收真實 Gemini。持續 Webhook 收件仍屬既有遠端驗收待辦。更多驗收與回滾見 [操作手冊](EXHIBITION_RUNBOOK.md#t09-單頁工作台)。
+
+### T09 本機驗收結果
+
+- Node 65 項測試通過，雙站 Schema 驗證產物一致。Chromium 1440×900、1024×768、390×844、320×740 驗證角色、工作區、Modal 焦點與 Escape、四情境重置、售後三分頁、預約通知替身、外站備援及 AI Drawer 會話持續。主要流程保持一次頁面導覽且無水平溢出或未處理 JS 例外。
+- 候選部署包以攔截的 HTTPS 測試。已測未核定來源的嵌入 CSP 阻擋、錯誤 origin／視窗、封包重放及過期資料拒絕。確認採用後仍須單獨送出分析，已透過 503 測試替身確認停用提示。
+- 舊展覽路徑及 T08.3a 獨立駕駛艙視窗握手回歸通過。正式 Pages 標頭、現場網路與真實 Gemini 尚待遠端核准驗收。

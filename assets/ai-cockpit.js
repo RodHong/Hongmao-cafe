@@ -22,6 +22,7 @@ const cockpitConfig = Object.freeze({
 });
 
 function configureCockpitReturn() {
+  if (snapshotChannel.embedded) return;
   const link = document.querySelector('#cockpit-exhibition-return');
   const href = cockpitDeployment.exhibitionHome;
   if (href) {

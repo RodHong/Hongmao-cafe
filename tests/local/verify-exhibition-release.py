@@ -27,7 +27,7 @@ with TemporaryDirectory() as tmp, sync_playwright() as p:
     config = config_file.read_text()
     assert COCKPIT in config and "publishableKey: ''" in config and "exhibitionHome: ''" in config
     assert "/webhook/service-data" not in (exhibition / "service.html").read_text()
-    assert "frame-ancestors 'none'" in (cockpit / "_headers").read_text()
+    assert "frame-ancestors https://hongmao-v2-exhibition.pages.dev" in (cockpit / "_headers").read_text()
     assert "Cache-Control: no-store" in (cockpit / "_headers").read_text()
 
     browser = p.chromium.launch(executable_path="/usr/bin/chromium", args=["--no-sandbox"])
@@ -95,7 +95,7 @@ with TemporaryDirectory() as tmp, sync_playwright() as p:
         context.route("**/*", gate)
         page = context.new_page()
         page.on("pageerror", lambda error: errors.append(str(error)))
-        page.goto(SHOW)
+        page.goto(SHOW + "/exhibition.html")
         expect(page.locator("#scenario-choices li")).to_have_count(4)
         scenario_links = [
             (link.get_attribute("href"), link.get_attribute("aria-label"))
@@ -154,9 +154,11 @@ with TemporaryDirectory() as tmp, sync_playwright() as p:
         expect(page.locator("#login")).to_be_hidden()
         expect(page.locator("#logout")).to_be_hidden()
         page.get_by_role("link", name="返回工作台").click()
-        expect(page.locator("#scenario-choices li")).to_have_count(4)
+        expect(page.locator("#workbench-scenario-list li")).to_have_count(4)
         assert page.goto(SHOW + "/retired-link").status == 404
         page.get_by_role("link", name="返回展覽首頁").click()
+        expect(page.locator("#workbench-scenario-list li")).to_have_count(4)
+        page.goto(SHOW + "/exhibition.html")
 
         with page.expect_popup() as new_tab:
             page.get_by_role("link", name="開啟駕駛艙（新分頁）").click()
@@ -185,7 +187,7 @@ with TemporaryDirectory() as tmp, sync_playwright() as p:
         expect(ai.locator("#ai-source")).to_have_text("駕駛艙本機展示資料")
         assert ai.evaluate("document.documentElement.scrollWidth <= innerWidth")
         ai.get_by_role("link", name="返回展覽首頁").click()
-        expect(ai.locator("#scenario-choices li")).to_have_count(4)
+        expect(ai.locator("#workbench-scenario-list li")).to_have_count(4)
         assert not errors, errors
         context.close()
         print(f"{width}x{height}: prepared package routes, service iframe/direct route, partner failure, 404, cockpit and replenishment rejection passed")

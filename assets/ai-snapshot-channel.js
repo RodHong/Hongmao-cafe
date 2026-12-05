@@ -5,6 +5,7 @@ const snapshotChannel = Object.freeze({
   cockpit: 'https://hongmao-ai-cockpit.pages.dev',
   windowName: 'hongmao-v2-ai-snapshot-cockpit',
   timeout: 12000,
+  embedded: window.parent !== window,
   packet(step, id, fields = {}) {
     return { channel: 'hongmao-v2-snapshot-v1', step, id, ...fields };
   },

@@ -3,9 +3,10 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta http-equiv="Content-Security-Policy" content="connect-src 'none'; frame-src 'self'; form-action 'none'; object-src 'none'">
+  <meta http-equiv="Content-Security-Policy" content="connect-src 'none'; frame-src 'self' https://hongmao-ai-cockpit.pages.dev; form-action 'none'; object-src 'none'">
   <title>烘貓咖啡｜員工平台</title>
   <link rel="stylesheet" href="./assets/staff.css">
+  <link rel="stylesheet" href="./assets/workbench.css">
   <link rel="stylesheet" href="./assets/smart-tasks.css">
   <script src="./assets/demo-data.js" defer></script>
   <script src="./assets/demo-scenarios.js" defer></script>
@@ -22,6 +23,7 @@
   <script src="./assets/staff.js" defer></script>
   <script src="./assets/ai-snapshot-channel.js" defer></script>
   <script src="./assets/ai-snapshot-export.js" defer></script>
+  <script src="./assets/workbench.js" defer></script>
 </head>
 <body>
   <main class="login" id="login">
@@ -95,6 +97,31 @@
 
         <p class="muted local-data-note">虛構展示資料僅儲存在此瀏覽器，沒有跨裝置同步。</p>
         <p class="data-status" id="data-status" role="status" hidden></p>
+        <section id="workbench-home" class="panel workstation-home" aria-labelledby="workbench-title" hidden>
+          <div class="section-heading"><h2 id="workbench-title">今日營運摘要</h2><span class="tag">虛構展示資料</span></div>
+          <dl class="workbench-metrics">
+            <div id="workbench-revenue-row" hidden><dt>已取貨營收</dt><dd id="workbench-revenue">—</dd></div>
+            <div><dt>今日訂單</dt><dd id="workbench-orders">—</dd></div>
+            <div><dt>庫存異常</dt><dd id="workbench-stock">—</dd></div>
+            <div><dt>未完成智慧任務</dt><dd id="workbench-tasks">—</dd></div>
+          </dl>
+          <div class="ai-actions">
+            <a class="logout" href="#staff-tools">日常作業</a>
+            <a class="logout" href="#smart-tasks">檢視智慧任務</a>
+            <a class="logout" href="#scenarios">企業情境體驗</a>
+            <button type="button" class="logout" data-workbench-dialog="reminders">預約提醒展示</button>
+          </div>
+        </section>
+        <section id="workbench-scenarios" class="panel workstation-home" aria-labelledby="workbench-scenarios-title" hidden>
+          <div class="section-heading"><h2 id="workbench-scenarios-title">企業情境體驗</h2><button type="button" class="logout" id="workbench-free" hidden>返回自由體驗</button></div>
+          <p class="muted">以目前的展示身分開始，情境操作和自由體驗各自保存。</p>
+          <ul class="workbench-scenarios" id="workbench-scenario-list"></ul>
+        </section>
+        <section id="workbench-operation" class="panel module-section" aria-labelledby="workbench-operation-title" hidden>
+          <h2 id="workbench-operation-title" tabindex="-1"></h2>
+          <p class="data-status" id="workbench-operation-status" role="status" hidden></p>
+          <div id="workbench-operation-body"></div>
+        </section>
         <section id="scenario-panel" class="panel scenario-panel" aria-labelledby="scenario-title" hidden>
           <div class="section-heading">
             <h2 id="scenario-title"></h2>
@@ -290,8 +317,24 @@
       <div id="module-operations" class="module-operations" hidden></div>
       <dl class="module-sample" id="module-sample"></dl>
       <iframe class="service-preview" id="service-preview" title="既有售後展示查詢" sandbox="allow-scripts" hidden></iframe>
+      <iframe class="workbench-reminders" id="workbench-reminders" title="顧客預約提醒展示" hidden></iframe>
       <div class="integration-note"><strong>待整合</strong><span id="module-integration"></span><p class="data-status" id="operation-status" role="status" hidden></p></div>
     </div>
+  </dialog>
+  <dialog class="workbench-drawer" id="workbench-drawer" aria-labelledby="workbench-drawer-title">
+    <div class="drawer-bar">
+      <h2 id="workbench-drawer-title">AI 智慧助理</h2>
+      <div class="ai-actions">
+        <a class="logout" href="https://hongmao-ai-cockpit.pages.dev/" target="_blank" rel="noopener noreferrer">獨立開啟駕駛艙</a>
+        <button class="logout" type="button" id="workbench-drawer-close" autofocus>關閉側欄</button>
+      </div>
+      <p class="muted">主持人可在駕駛艙登入或登出。若側欄無法載入，可獨立開啟並手動匯入 JSON。</p>
+      <details class="drawer-alerts"><summary>重要異常 <span id="workbench-drawer-alert-count"></span></summary>
+        <ul id="workbench-drawer-alerts"></ul><button class="logout" type="button" id="workbench-drawer-tasks">查看智慧任務</button>
+      </details>
+      <p id="workbench-drawer-status" class="data-status" role="status" hidden></p>
+    </div>
+    <iframe id="workbench-cockpit" title="獨立 Gemini 駕駛艙" sandbox="allow-scripts allow-same-origin allow-forms" referrerpolicy="no-referrer"></iframe>
   </dialog>
 </body>
 </html>

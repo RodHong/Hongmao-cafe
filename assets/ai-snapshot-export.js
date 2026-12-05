@@ -7,7 +7,12 @@ const manualFallback = '可改用同區的「匯出 AI 營運快照」，再到�
 function finishSnapshotTransfer(message, error = false) {
   if (!snapshotTransfer) return;
   clearInterval(snapshotTransfer.timer);
-  if (message) localStatus(snapshotTransfer.status, message, error);
+  if (message) {
+    localStatus(snapshotTransfer.status, message, error);
+    if (workbenchEnabled && workbenchDrawer.open) {
+      localStatus(workbenchDrawerStatus, error ? message : '', error);
+    }
+  }
   snapshotTransfer = null;
 }
 
@@ -21,7 +26,14 @@ function sendSnapshotToCockpit(bytes, status) {
     return;
   }
 
-  try {
+  let peer;
+  if (workbenchEnabled) {
+    peer = openWorkbenchDrawer();
+    if (!peer) {
+      localStatus(status, '無法載入核定的駕駛艙側欄。' + manualFallback, true);
+      return;
+    }
+  } else try {
     if (!cockpitWindow || cockpitWindow.closed) {
       cockpitWindow = window.open('', snapshotChannel.windowName);
       if (!cockpitWindow) {
@@ -37,6 +49,7 @@ function sendSnapshotToCockpit(bytes, status) {
         if (error.name !== 'SecurityError') throw error;
       }
     }
+    peer = cockpitWindow;
     cockpitWindow.focus();
   } catch {
     localStatus(status, '無法開啟或切換到駕駛艙分頁。' + manualFallback, true);
@@ -46,33 +59,33 @@ function sendSnapshotToCockpit(bytes, status) {
   const id = crypto.randomUUID();
   const until = performance.now() + snapshotChannel.timeout;
   const tick = () => {
-    if (!cockpitWindow || cockpitWindow.closed) {
+    if (!peer || peer.closed) {
       finishSnapshotTransfer('駕駛艙已關閉或瀏覽器隔離了分頁。請重試。' + manualFallback, true);
     } else if (performance.now() >= until) {
       finishSnapshotTransfer('交接逾時，未收到核定駕駛艙的確認。請確認分頁及部署版本。' + manualFallback, true);
     } else if (!snapshotTransfer.sent) {
-      cockpitWindow.postMessage(snapshotChannel.packet('offer', id), snapshotChannel.cockpit);
+      peer.postMessage(snapshotChannel.packet('offer', id), snapshotChannel.cockpit);
     }
   };
-  snapshotTransfer = { id, until, status, bytes: bytes.buffer, sent: false, timer: setInterval(tick, 250) };
-  localStatus(status, '正在交接快照。若分頁未自動切換，請選取 AI 駕駛艙分頁。');
+  snapshotTransfer = { id, until, status, peer, bytes: bytes.buffer, sent: false, timer: setInterval(tick, 250) };
+  localStatus(status, workbenchEnabled ? '正在交接快照至駕駛艙側欄。' : '正在交接快照。若分頁未自動切換，請選取 AI 駕駛艙分頁。');
   tick();
 }
 
 window.addEventListener('message', event => {
   const transfer = snapshotTransfer;
-  if (!transfer || event.origin !== snapshotChannel.cockpit || event.source !== cockpitWindow ||
+  if (!transfer || event.origin !== snapshotChannel.cockpit || event.source !== transfer.peer ||
       performance.now() >= transfer.until || event.data?.id !== transfer.id) return;
   const packet = event.data;
   if (!transfer.sent && snapshotChannel.matches(packet, 'ready', ['nonce']) && snapshotChannel.validId(packet.nonce)) {
     transfer.sent = true;
-    cockpitWindow.postMessage(snapshotChannel.packet('snapshot', transfer.id, {
+    transfer.peer.postMessage(snapshotChannel.packet('snapshot', transfer.id, {
       nonce: packet.nonce, bytes: transfer.bytes
     }), snapshotChannel.cockpit);
     transfer.bytes = null;
   } else if (transfer.sent && snapshotChannel.matches(packet, 'done', ['result'])) {
-    if (packet.result === 'review') finishSnapshotTransfer('駕駛艙已收到快照。請切換到駕駛艙，由主持人核對及採用。');
-    else if (packet.result === 'sign-in') finishSnapshotTransfer('駕駛艙已收到快照。請切換到駕駛艙，由主持人登入後核對。');
+    if (packet.result === 'review') finishSnapshotTransfer('駕駛艙已收到快照。請由主持人核對及採用。');
+    else if (packet.result === 'sign-in') finishSnapshotTransfer('駕駛艙已收到快照。請由主持人登入後核對。');
     else if (packet.result === 'rejected') finishSnapshotTransfer('駕駛艙拒絕此快照，請重新擷取。' + manualFallback, true);
   }
 });

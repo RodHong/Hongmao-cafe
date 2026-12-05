@@ -28,9 +28,8 @@ if (!config.includes("origin: ''") || !config.includes("publishableKey: ''")) {
 await writeFile(configPath, config.replace("origin: ''", "origin: 'https://hongmao-ai-cockpit.pages.dev'"));
 
 await writeFile(resolve(out, '_headers'), `/*
-  Content-Security-Policy: frame-ancestors 'none'
+  Content-Security-Policy: frame-ancestors https://hongmao-v2-exhibition.pages.dev
   X-Content-Type-Options: nosniff
-  X-Frame-Options: DENY
   Referrer-Policy: no-referrer
 
 /assets/ai-cockpit-config.js

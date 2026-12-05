@@ -126,3 +126,15 @@ for (const [id, hours] of [['go-24', 24], ['go-1', 1]]) {
 $('advance').addEventListener('click', () => run(() => demo.advanceTo(demo.view().now + reminderRetryDelay)));
 $('tick').addEventListener('click', () => run(() => {}));
 reset();
+
+// The same-origin workbench mounts this presentation in a persistent modal.
+if (window.frameElement?.id === 'workbench-reminders') {
+  document.querySelector('a[href="./exhibition.html"]').hidden = true;
+  document.documentElement.classList.add('reminders-embedded');
+  document.addEventListener('keydown', event => {
+    if (event.key !== 'Escape' || event.defaultPrevented) return;
+    const modal = window.parent.document.querySelector('#module-dialog');
+    const frame = window.parent.document.querySelector('#workbench-reminders');
+    if (frame?.contentWindow === window && modal?.open && !frame.hidden) modal.close();
+  });
+}

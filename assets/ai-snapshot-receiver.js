@@ -2,7 +2,7 @@
 
 function createCockpitSnapshotReceiver(configured, isSignedIn) {
   const notice = document.querySelector('#cockpit-snapshot-notice');
-  const opener = window.opener;
+  const peer = snapshotChannel.embedded ? window.parent : window.opener;
   let challenge = null;
   let pending = null;
   let expiryTimer;
@@ -27,12 +27,17 @@ function createCockpitSnapshotReceiver(configured, isSignedIn) {
   }
 
   function reply(step, id, fields) {
-    opener.postMessage(snapshotChannel.packet(step, id, fields), snapshotChannel.exhibition);
+    peer.postMessage(snapshotChannel.packet(step, id, fields), snapshotChannel.exhibition);
   }
 
-  if (configured && location.origin === snapshotChannel.cockpit && opener) {
+  if (configured && location.origin === snapshotChannel.cockpit && peer) {
+    if (snapshotChannel.embedded) {
+      document.addEventListener('keydown', event => {
+        if (event.key === 'Escape' && !event.defaultPrevented) reply('drawer-close', crypto.randomUUID());
+      });
+    }
     window.addEventListener('message', event => {
-      if (event.origin !== snapshotChannel.exhibition || event.source !== opener) return;
+      if (event.origin !== snapshotChannel.exhibition || event.source !== peer) return;
       const packet = event.data;
       const now = performance.now();
       if (snapshotChannel.matches(packet, 'offer')) {

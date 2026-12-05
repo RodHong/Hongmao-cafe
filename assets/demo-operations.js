@@ -219,6 +219,16 @@ function buildOperations(container, type, session, status) {
           }, '展示出勤與人力缺口已更新。'));
         }
       }
+    } else if (type === 'salary' && session.canManage) {
+      list.append(element('p', '展示時薪及排班明細。實際薪資、扣繳與結算待整合。'));
+      for (const employee of data.employees) {
+        const shifts = data.shifts.filter(shift => shift.employeeId === employee.id);
+        addRow(list, employee.name, '展示薪資', employee.id, [
+          element('p', '展示時薪 ' + money(employee.rate)),
+          ...shifts.map(shift => element('p', shift.date + ' · ' + shift.start + '–' + shift.end +
+            (shift.absent ? ' · 缺勤' : ' · 已排班')))
+        ]);
+      }
     } else if (type === 'customers') {
       for (const customer of data.customers) {
         const orders = data.orders.filter(order => order.customerId === customer.id);

@@ -53,7 +53,8 @@ function renderScenario(data) {
         if (!demoStore.scenario() || !account) return;
         if (managerView) {
           if (!account.canManage || managerPanel.hidden) return;
-          if (key === 'staff-work') showView('staff');
+          if (key === 'staff-work' && document.documentElement.dataset.workbench === 'spa') location.hash = 'staff-tasks';
+          else if (key === 'staff-work') showView('staff');
           else openModule(module);
         } else if (!staffPanel.hidden) {
           openModule(module);
