@@ -40,3 +40,7 @@ PM 確認部署版本為 `671cb95197c829f2e730a0e485f3181dd3216646`，使用獨�
 
 - [主持人登入](docs/ai-cockpit/login-desktop.png)
 - [1440 px](docs/ai-cockpit/cockpit-1440.png) · [768 px](docs/ai-cockpit/cockpit-768.png) · [390 px](docs/ai-cockpit/cockpit-390.png) · [320 px](docs/ai-cockpit/cockpit-320.png)
+
+## T07-G.3 候選交付
+
+`scripts/build-ai-cockpit.mjs` 的輸出保留核定的 `https://hongmao-ai-cockpit.pages.dev`，Publishable Key 與展覽首頁 URL 留空。包含 G.2 匯入及補貨旗標提示。公開展示另由 `scripts/build-exhibition.mjs` 打包，兩個輸出各自部署至核定專案。部署、回滾和持續 Webhook 待驗收規格見 [成果發表操作手冊](EXHIBITION_RUNBOOK.md#t07-g3-成果發表候選版)。

@@ -47,3 +47,70 @@ python3 tests/local/verify-ai-cockpit.py --screenshots /tmp/hongmao-snapshot-scr
 [桌面入口](docs/exhibition-integration/hub-1440.png) · [手機入口](docs/exhibition-integration/hub-390.png)
 
 [情境匯出（桌面）](docs/exhibition-snapshot/snapshot-export-1440.png) · [主持人匯入預覽（手機）](docs/exhibition-snapshot/snapshot-import-390.png)
+
+## T07-G.3 成果發表候選版
+
+### 頁面、功能與資料邊界
+
+| 路徑 | 共用資源、入口與返回 |
+| --- | --- |
+| 展示站 `/`、`/exhibition.html` | 同一展示首頁。使用 `exhibition.css`、`staff.css` 與 `demo-scenarios.js`。導覽至自由體驗、四情境、組員系統和獨立 AI 駕駛艙。 |
+| `/staff.html?experience=staff` | 一鍵進入店員工作台。總覽、智慧任務、今日待辦、訂單、留言、庫存、維修保養、預約與個人班表。頁首可切換展示身分、結束或返回展覽。 |
+| `/staff.html?experience=manager` | 同一工作台的店長視圖。營運 KPI、趨勢、**本機規則式 AI**、庫存／補貨、班表、顧客、售後、重置及組員外鏈。店長在兩種介面切換時沿用展示登入。兩角色共用 `staff.*`、`demo-*`、智慧任務、快照與工作台 AI 資源。 |
+| `/staff.html?experience=<角色>&scenario=<情境>` | staffing 缺兩人、inventory 缺料與補貨、backlog 待辦累積、decision 綜合決策。共用導航、獨立情境資料、角色切換、重置及匯出，隨時可返回。 |
+| `/service.html?mode=embedded-demo&view=…` | 工作台同源售後視窗，維修、保養預約及保養紀錄。候選包固定使用展示資料，直開也無正式登入入口，並可回首頁。關閉視窗回原工作台。 |
+| `/appointment-reminders.html` | `appointment-reminders*` 和 `appointment-reminder-demo.mjs` 提供同意、立案、改期、提醒、取消、撤回、預覽及通知歷程；LINE 與 Email 採本機替身。頁首回展覽。 |
+| 駕駛艙 `https://hongmao-ai-cockpit.pages.dev/` | **Gemini 真實模型測試**獨立 origin。主持人於該站登入一次，同一會話進行分析／問答。重用 AI／快照資源，使用本機種子或匯入檔。回程連結由 PO 設定，也可關閉新分頁回原站。登入錯誤、未啟用、授權拒絕與分析失敗各自有提示；展示站仍可做本機規則式分析。 |
+| 展示站未知路徑 | `404.html` 提供返回首頁。V1 的原始 `index.html`、`demo.html`、影片、正式資料及後端部署檔不在展覽包。 |
+
+### 組員入口驗收
+
+| 組員系統 | 目前狀態 | 遇到故障 |
+| --- | --- | --- |
+| Google Sheets／Apps Script 營運儀表板 | 組員已確認展示 URL、共用虛構資料及免 Google 登入。店長視圖新分頁開啟。店員專用新增銷售入口待提供。 | 關閉外站分頁，使用店長本機 KPI、庫存或補貨。 |
+| Google Sheets／Apps Script 排班 | 組員已確認展示 URL、共用虛構資料及免 Google 登入。完整排班、人事與薪資入口只放在店長展示視圖。店員專用班表／請假／薪資外鏈待確認。 | 關閉外站分頁，使用本機班表或店長人力管理。 |
+| 組員顧客端 | 獨立網址與公開範圍待核定。目前展覽首頁的顧客體驗指向本機預約提醒。 | 續用本機顧客流程展示。 |
+| 行銷系統 | 展示網址、資料權限與可操作範圍待核定，候選版暫無入口。 | 由組員另行出示已核准的展示。 |
+
+外站無法由展示站判斷登入或服務狀態。本機驗證以 503 替身檢查回程及備援，正式外站可用性由 PO 在 T08 實機確認。展示角色只影響入口呈現，外部共享資料與本機資料各自重置。
+
+### 補貨快照與 Gemini
+
+- 快照包含原本的 `inventory.replenishments`。非空且符合 Schema v1 可匯入預覽，但 Edge 的 `HONGMAO_V2_AI_ACCEPT_REPLENISHMENTS` 與 n8n 的 `ACCEPT_REPLENISHMENTS` 出貨預設均為關閉。任一端關閉，該請求即可能在該端回 400。遠端目前旗標由 PO 核對。
+- 建議先用「缺兩人」或補貨申請建立前的新鮮快照實測 Gemini。建立補貨申請後，用店長本機規則式分析，或在駕駛艙明確切回本機種子資料。快照保留原始資料，不在檔案或送出前刪除補貨明細。
+- 若 PM 核准展示非空補貨，於獨立 V2 隔離窗口核對兩邊旗標一致，驗證一次合法及非法補貨範例，再依驗收核定值恢復。G.3 無需為前端部署重發 Edge 或 n8n。
+- JSON 未簽章。來源、時間與版本供人工核對；授權依獨立駕駛艙 Auth 與 Edge。公開展示來源無須列入 AI CORS。
+
+### 部署順序與精簡 PO 操作
+
+1. 核准並記錄兩個候選 ZIP 的 SHA-256。建議用新的 **Cloudflare Pages Direct Upload 專案**承載公開 V2 展示站，使用同一 Cloudflare 帳號與 GitHub 分支保存原始碼。現有 Github Pages 發佈來源繼續用 `main`；若改用 GitHub Pages 承載 V2，需另立 Pages 專案與獨立展示網址，保留既有 V1 設定。公開展示與駕駛艙應使用不同 origin。
+2. AI 維持停用。將展覽 ZIP 解壓，先上傳至核定的新展覽 Pages 專案，檢查根路徑、直接連結、404 回首頁、CSP、售後視窗與站內返回。先記錄實際 HTTPS 展覽 URL，再發駕駛艙包。
+3. 解壓駕駛艙 ZIP，保留核定 origin `https://hongmao-ai-cockpit.pages.dev`。在產物的 `assets/ai-cockpit-config.js` 填入 V2 Publishable Key 及核定 `exhibitionHome`，避免附帶帳密、query 或 fragment。部署至既有 `hongmao-ai-cockpit` Pages 專案的 `v2-redesign` production branch，保留目前線上部署 ID 作為回滾點。
+4. 確認兩站用不同 origin，展覽站不需登入，駕駛艙只由主持人登入。先驗收停用狀態及快照匯入、採用、到期、清除、返回和外部入口。PM 核准隔離測試窗口後，再開啟指定 n8n test 監聽及真實 AI 驗收，完成立即恢復停用。
+5. 成果發表持續收件為 T08 待決。現有 Edge 固定接受已核准的 `/webhook-test/…`，n8n 節點要求 `executionMode=test`。不應把短效測試監聽當成全場可用的端點。若需持續接收，另審 V2 專用啟用工作流與固定 production URL、對應執行模式及驗證、Header Auth、憑證輪替、CORS／Auth／配額與回滾，再排演連續收件。
+
+Windows PowerShell 操作範例（由 PO 在核准後執行，公開展示專案名稱須替換為新核定值）：
+
+```powershell
+Get-FileHash .\hongmao-v2-exhibition.zip, .\hongmao-ai-cockpit.zip -Algorithm SHA256
+Expand-Archive .\hongmao-v2-exhibition.zip .\v2-exhibition
+Expand-Archive .\hongmao-ai-cockpit.zip .\v2-cockpit
+npx wrangler@4.171.0 pages deploy .\v2-exhibition --project-name "<核定的公開展示專案>" --branch v2-redesign
+notepad .\v2-cockpit\assets\ai-cockpit-config.js
+npx wrangler@4.171.0 pages deploy .\v2-cockpit --project-name hongmao-ai-cockpit --branch v2-redesign
+```
+
+### T08 正式驗收清單
+
+- [ ] 確認 Git 提交、ZIP SHA-256、公開展示 origin、駕駛艙 origin、兩個 Pages 部署 ID 與回滾點。正式 V1 不納入變更。
+- [ ] 以桌面及手機確認首頁、兩角色、四情境、售後三分頁、預約替身、展覽／駕駛艙互返、外站新分頁、故障備援及 404。確認供訪客的設備使用一致瀏覽器來源並演練重置。
+- [ ] 請組員核對兩個 Apps Script 展示網址在未登入視窗可用；記錄顧客及行銷缺項是否繼續維持待整合。
+- [ ] 檢查已部署 HTTP CSP、設定檔 no-store、Origin 白名單。AI 停用驗收 CORS 204／503／403。測試無 JWT／錯誤角色及正式 Edge 的權限行為。
+- [ ] 僅於核准窗口測試真實 Gemini 分析／問答、過期快照及補貨旗標一致性。檢查輸入輸出、去識別、併發、頻率限制、服務端會話撤銷及顯示口徑（訂單總數、已取貨筆數、平均客單價）。核對尖峰缺員／庫存風險和人工覆核說明。
+- [ ] 審核長時間收件、異常替代與停止程序，核對活動時限及配額是否有伺服器端執行。尚未核准時以本機分析作為全場可用的備援。真實 LINE、Email 備援及其他發送功能保持延後。
+
+### 回滾
+
+1. 若涉及真實 AI，先由 PO 確認 `HONGMAO_V2_AI_ENABLED=false`，停止驗收用 n8n 監聽並登出主持會話。訪客改用展示站本機分析。
+2. 在各自的 Cloudflare Pages 專案回到已記錄的前一筆可用 production 部署。若公開展示為首發且尚無前版，撤換公布的入口並停用該候選發布方式，切回預先測好的本機展示。駕駛艙保留原有已驗收版本作為回滾點。
+3. 核對回滾後正確的 origin、返回路徑、停用提示與 V1 站點。如需回復由 PO 在 T08 另調的設定，依該次變更前記錄復原。保留原始碼提交與核對記錄。
