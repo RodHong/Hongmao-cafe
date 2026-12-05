@@ -8,11 +8,12 @@ var record = (value) => value !== null && typeof value === "object" && !Array.is
 var list = (test, max) => (value) => Array.isArray(value) && value.length <= max && value.every(test);
 var count = (value) => Number.isSafeInteger(value) && value >= 0 && value <= 1e9;
 var money = (value) => typeof value === "number" && Number.isFinite(value) && Math.abs(value) <= 1e9;
-var text = (value) => typeof value === "string" && value.trim().length > 0 && value.length <= 2e3;
 var date = (value) => typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value) && Number.isFinite(Date.parse(value)) && new Date(value).toISOString().slice(0, 10) === value;
 var timestamp = (value) => typeof value === "string" && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,3})?(?:Z|[+-]\d{2}:\d{2})$/.test(value) && date(value.slice(0, 10)) && Number.isFinite(Date.parse(value));
 var states = (...allowed) => (value) => record(value) && Object.entries(value).every(([key, amount]) => allowed.includes(key) && count(amount));
-var requestIdValid = (value) => typeof value === "string" && /^[a-f0-9]{32}$/.test(value);
+var emptyRequestId = "0".repeat(32);
+var requestIdValid = (value) => typeof value === "string" && /^[a-f0-9]{32}$/.test(value) && value !== emptyRequestId;
+var jsonContentType = (value) => typeof value === "string" && /^application\/json(?:\s*;|$)/i.test(value);
 var products = [
   "\u793A\u7BC4\u70D8\u7119\u5496\u5561\u8C46",
   "\u793A\u7BC4\u6FFE\u7D19",
@@ -26,14 +27,19 @@ var sources = [
   "customer-workflows",
   "marketing-automation"
 ];
-var missingLabels = [
+var externalMissingLabels = [
   "Google Sheets \u71DF\u904B",
   "Google Sheets \u6392\u73ED",
   "Supabase \u552E\u5F8C",
   "\u5BA2\u6236\u7AEF\u8A02\u55AE\u8207\u9810\u7D04",
-  "\u884C\u92B7\u81EA\u52D5\u5316",
-  "\u672C\u6A5F\u4F86\u6E90\u66F4\u65B0\u6642\u9593\uFF08\u521D\u59CB\u6216\u820A\u7248\u8CC7\u6599\uFF09",
-  "\u5E73\u5747\u5BA2\u55AE\u50F9\uFF08\u7121\u5DF2\u53D6\u8CA8\u8A02\u55AE\uFF09"
+  "\u884C\u92B7\u81EA\u52D5\u5316"
+];
+var missingUpdatedAt = "\u672C\u6A5F\u4F86\u6E90\u66F4\u65B0\u6642\u9593\uFF08\u521D\u59CB\u6216\u820A\u7248\u8CC7\u6599\uFF09";
+var missingAverage = "\u5E73\u5747\u5BA2\u55AE\u50F9\uFF08\u7121\u5DF2\u53D6\u8CA8\u8A02\u55AE\uFF09";
+var missingLabels = [
+  ...externalMissingLabels,
+  missingUpdatedAt,
+  missingAverage
 ];
 var limits = [
   "\u672C\u6A5F\u865B\u69CB\u5C55\u793A\u8CC7\u6599\uFF0C\u7121\u8DE8\u88DD\u7F6E\u540C\u6B65\u3002",
@@ -115,28 +121,35 @@ var requestShape = object({
   schemaVersion: oneOf(1),
   requestId: requestIdValid,
   operation: oneOf("analysis", "question"),
-  question: (value) => value === null || typeof value === "string" && value.trim() && Array.from(value).length <= 300,
+  question: (value) => value === null || typeof value === "string" && value.trim() && value.length <= 300,
   snapshot: snapshotShape
 });
 function privateQuestion(question) {
-  return /[@＠]|(?:[+＋]?\d[\s().-]*){7,}|[A-Z]\d{9}|\bU[a-f0-9]{32}\b|(?:電話|手機|姓名|聯絡人|地址|LINE\s*(?:USER\s*)?ID|電子郵件|密碼|TOKEN|API\s*KEY|薪資明細)\s*[:：=]|(?:https?:\/\/|\b(?:sk-|eyJ)[A-Za-z0-9_-]{12})/iu.test(question.normalize("NFKC"));
+  return /[@＠]|(?:[+＋]?\d[\s().-]*){7,}|[A-Z]\d{9}|\bU[a-f0-9]{32}\b|(?:電話|手機|姓名|聯絡人|地址|LINE\s*(?:USER\s*)?ID|電子郵件|密碼|TOKEN|API\s*KEY|薪資明細)\s*[:：=]|(?:https?:\/\/|\b(?:sk-|eyJ)[A-Za-z0-9_-]{12})/iu.test(question.normalize("NFKC")) || /AIza[\w-]{20,}|\bBearer\s+\S+/i.test(question);
 }
 var distinct = (rows, field) => new Set(rows.map((row) => row[field])).size === rows.length;
-var closeMoney = (a, b) => Math.abs(a - b) <= 1e-6;
+var closeMoney = (a, b) => Math.abs(a - b) < 1e-6;
 var inventoryStatus = (item) => item.quantity === 0 ? "\u7F3A\u6599" : item.quantity < item.safety ? "\u4F4E\u65BC\u5B89\u5168\u5EAB\u5B58" : "\u6B63\u5E38";
-function validateRequest(input, acceptReplenishments) {
-  if (!requestShape(input)) return false;
+function requestValidationIssue(input, acceptReplenishments = false) {
+  if (!requestShape(input)) return "REQUEST_SHAPE";
+  if (JSON.stringify(input).length > 32e3) return "REQUEST_SIZE";
   const { snapshot: s, question, operation } = input;
-  if (operation === "analysis" ? question !== null : question === null || privateQuestion(question)) return false;
-  if (s.period.startDate !== s.displayDate || s.period.endDate !== s.displayDate || s.sourceUpdatedAt !== null && Date.parse(s.sourceUpdatedAt) > Date.parse(s.capturedAt)) return false;
-  if (s.sources.length !== sources.length || !distinct(s.sources, "source") || s.sources.some((row) => row.state !== (row.source === "local-demo" ? "available" : "unavailable"))) return false;
-  if (!closeMoney(s.sales.profit, s.sales.revenue - s.sales.cost) || Object.entries(s.sales.orderStates).reduce((total, [key, value]) => key === "\u5DF2\u53D6\u6D88" ? total : total + value, 0) !== s.sales.orderCount || (s.sales.pickedUpCount === 0 ? s.sales.averageOrderValue !== null || s.sales.revenue !== 0 || s.sales.cost !== 0 : s.sales.averageOrderValue === null || !closeMoney(s.sales.averageOrderValue, s.sales.revenue / s.sales.pickedUpCount))) return false;
+  if (operation === "analysis" ? question !== null : question === null || privateQuestion(question)) return "QUESTION_POLICY";
+  if (s.period.startDate !== s.displayDate || s.period.endDate !== s.displayDate || s.sourceUpdatedAt !== null && Date.parse(s.sourceUpdatedAt) > Date.parse(s.capturedAt)) return "DATE_RANGE";
+  if (s.sources.length !== sources.length || !distinct(s.sources, "source") || s.sources.some((row) => row.state !== (row.source === "local-demo" ? "available" : "unavailable"))) return "SOURCE_POLICY";
+  const missing = new Set(s.missingData);
+  if (missing.size !== s.missingData.length || !externalMissingLabels.every((label) => missing.has(label)) || missing.has(missingUpdatedAt) && s.sourceUpdatedAt !== null || missing.has(missingAverage) && s.sales.pickedUpCount !== 0 || !limits.every((label) => s.limitations.includes(label))) return "DATA_NOTES";
+  if (!closeMoney(s.sales.profit, s.sales.revenue - s.sales.cost) || Object.entries(s.sales.orderStates).reduce((total, [key, value]) => key === "\u5DF2\u53D6\u6D88" ? total : total + value, 0) !== s.sales.orderCount || (s.sales.pickedUpCount === 0 ? s.sales.averageOrderValue !== null || s.sales.revenue !== 0 || s.sales.cost !== 0 : s.sales.averageOrderValue === null || !closeMoney(s.sales.averageOrderValue, s.sales.revenue / s.sales.pickedUpCount))) return "SALES_TOTALS";
   const { items, replenishments } = s.inventory;
-  if (!distinct(items, "product") || items.some((item) => item.safety > item.target || item.status !== inventoryStatus(item)) || s.inventory.alertCount !== items.filter((item) => item.status !== "\u6B63\u5E38").length || !acceptReplenishments && replenishments.length || !distinct(replenishments, "product") || replenishments.some((row) => !items.some((item) => item.product === row.product))) return false;
+  if (!distinct(items, "product") || items.some((item) => item.safety > item.target || item.status !== inventoryStatus(item)) || s.inventory.alertCount !== items.filter((item) => item.status !== "\u6B63\u5E38").length || !acceptReplenishments && replenishments.length || !distinct(replenishments, "product") || replenishments.some((row) => !items.some((item) => item.product === row.product))) return "INVENTORY_POLICY";
   const { shiftCount, absentCount, slots } = s.workforce;
-  if (absentCount > shiftCount || !distinct(slots, "time") || slots.some((slot) => slot.assigned > shiftCount - absentCount || slot.gap !== Math.max(0, slot.required - slot.assigned))) return false;
-  return s.customerService.maintenanceDue <= s.customerService.maintenanceCount;
+  if (absentCount > shiftCount || !distinct(slots, "time") || slots.some((slot) => slot.assigned > shiftCount - absentCount || slot.gap !== Math.max(0, slot.required - slot.assigned))) return "WORKFORCE_TOTALS";
+  return s.customerService.maintenanceDue > s.customerService.maintenanceCount ? "SERVICE_TOTALS" : null;
 }
+function validateRequest(input, acceptReplenishments) {
+  return requestValidationIssue(input, acceptReplenishments) === null;
+}
+var text = (value) => typeof value === "string" && value.trim().length > 0 && value.length <= 2e3;
 var area = oneOf("sales", "inventory", "workforce", "customerService");
 var resultShape = object({
   summary: text,
@@ -206,7 +219,7 @@ function withVerifiedMetrics(result, snapshot) {
 
 // supabase/functions/hongmao-v2-ai/handler.mjs
 async function readBoundedJson(message, maxBytes) {
-  if (!/^application\/json(?:\s*;|$)/i.test(message.headers.get("content-type") ?? "")) throw new Error("content-type");
+  if (!jsonContentType(message.headers.get("content-type"))) throw new Error("content-type");
   if (Number(message.headers.get("content-length")) > maxBytes) throw new Error("body-size");
   const reader = message.body?.getReader();
   if (!reader) throw new Error("missing-body");

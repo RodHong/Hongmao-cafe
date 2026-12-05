@@ -107,6 +107,15 @@ deno bundle --platform deno --external 'npm:postgres@3.4.7' --no-lock \
 
 postgres.js 3.4.7 的 npm 入口會把 `ssl` 物件傳給 Node 相容層的 `tls.connect()`。程式先以 `node:crypto` 解析 PEM 並核對 CA 類型，再傳入 `ca`、從已驗證 DSN 取得的 `servername` 與 `rejectUnauthorized: true`。CA 缺漏或格式錯誤時回覆通用 503。TLS 握手失敗會停止入場驗證，不會呼叫 n8n 或回傳／記錄憑證、DSN 或密碼。Deno 2.9.6 已通過本機 PostgreSQL wire TLS 測試，托管 runtime 版本及實際 Supavisor 連線仍需驗收。[Supabase PostgreSQL SSL](https://supabase.com/docs/guides/platform/ssl-enforcement) · [postgres.js 3.4.7 TLS 實作](https://github.com/porsager/postgres/blob/v3.4.7/src/connection.js) · [Deno Node TLS API](https://docs.deno.com/api/node/tls/)
 
+### T07-C.3g 同步 Edge 與 n8n Schema v1
+
+1. PM 與 PO 使用同一提交的 [Dashboard 單檔](edge-dashboard/index.mjs) 和 [n8n 完整驗證節點](n8n/validate-demo-request.js)。校對專案為 V2 且 `HONGMAO_V2_AI_ENABLED=false`，更新現有 Edge Function。此版修改了 Edge 請求規則，因此須重新部署 Edge Function。沿用現有 migration、DB CA、角色、與 CORS／Auth 設定。
+2. 只在核准的 V2 隔離 n8n 測試工作流，將完整檔案覆蓋貼入「驗證展示請求」Code 節點，使用 **Run Once for All Items**，保留既有 Webhook test 入口與獨立 Header Auth。確認失敗分支 Respond to Webhook 使用 `$json.response` 和 HTTP 400。成功分支照原設定讀取 `request`、`ai_input`、`derived_input`。內部問題分流仍可讀 `valid`。
+3. 補貨驗收預設兩端關閉。保持 Edge 的 `HONGMAO_V2_AI_ACCEPT_REPLENISHMENTS=false` 及 Code 節點的 `ACCEPT_REPLENISHMENTS = false`。如另獲核准驗收非空補貨，兩端須使用相同旗標。n8n 節點的固定旗標不會讀取 Edge Secrets。
+4. 維持 AI 停用，先重跑 CORS 204、停用 503、未授權來源 403。可在隔離 Code 節點以虛構 fixture 驗證：原始契約範例、`sourceUpdatedAt=null` 加第六個標籤、無取貨加客單價標籤皆通過，矛盾標籤與全零 ID 拒絕。新版只在獲准的測試窗口才進行 Edge → test Webhook → Gemini 全鏈路測試，使用新的非全零 `requestId`。確認成功 JSON、去識別資料及 400 回應包絡後恢復停用。
+
+本機測試用 Node VM 執行完整 n8n 部署檔以驗證流程介面，並以 Gemini 替身核對回應。Hosted n8n 執行及連線驗收由 PM 與 PO 操作。重製 n8n 程式請執行 `node scripts/build-n8n-validator.mjs`，以 `node --test tests/*.test.mjs` 核對兩端判定與生成檔。
+
 **停用部署驗收。** 只設定核准的測試 origin，`HONGMAO_V2_AI_ENABLED` 維持 false。用同一 origin 發送 POST 應得 503 `UNAVAILABLE`，不需要真實 JWT 或 n8n 聆聽。非核准 origin 須得 403 且沒有 `Access-Control-Allow-Origin`。允許來源的合法預檢應得 204。OPTIONS 只驗證 CORS，不能進入 AI 工作流。
 
 以下指令僅供停用部署完成後驗收。將 `origin` 換成已列入 Secrets 的受控頁面來源。

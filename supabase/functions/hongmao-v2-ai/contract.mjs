@@ -5,7 +5,6 @@ const record = value => value !== null && typeof value === 'object' && !Array.is
 const list = (test, max) => value => Array.isArray(value) && value.length <= max && value.every(test);
 const count = value => Number.isSafeInteger(value) && value >= 0 && value <= 1_000_000_000;
 const money = value => typeof value === 'number' && Number.isFinite(value) && Math.abs(value) <= 1_000_000_000;
-const text = value => typeof value === 'string' && value.trim().length > 0 && value.length <= 2000;
 const date = value => typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value) &&
   Number.isFinite(Date.parse(value)) && new Date(value).toISOString().slice(0, 10) === value;
 const timestamp = value => typeof value === 'string' &&
@@ -14,11 +13,15 @@ const timestamp = value => typeof value === 'string' &&
 const states = (...allowed) => value => record(value) &&
   Object.entries(value).every(([key, amount]) => allowed.includes(key) && count(amount));
 
-export const requestIdValid = value => typeof value === 'string' && /^[a-f0-9]{32}$/.test(value);
+const emptyRequestId = '0'.repeat(32);
+export const requestIdValid = value => typeof value === 'string' && /^[a-f0-9]{32}$/.test(value) && value !== emptyRequestId;
+export const jsonContentType = value => typeof value === 'string' && /^application\/json(?:\s*;|$)/i.test(value);
 const products = ['示範烘焙咖啡豆', '示範濾紙', '示範手沖咖啡'];
 const sources = ['local-demo', 'sheets-operations', 'sheets-workforce', 'supabase-service', 'customer-workflows', 'marketing-automation'];
-const missingLabels = ['Google Sheets 營運', 'Google Sheets 排班', 'Supabase 售後', '客戶端訂單與預約',
-  '行銷自動化', '本機來源更新時間（初始或舊版資料）', '平均客單價（無已取貨訂單）'];
+const externalMissingLabels = ['Google Sheets 營運', 'Google Sheets 排班', 'Supabase 售後', '客戶端訂單與預約', '行銷自動化'];
+const missingUpdatedAt = '本機來源更新時間（初始或舊版資料）';
+const missingAverage = '平均客單價（無已取貨訂單）';
+const missingLabels = [...externalMissingLabels, missingUpdatedAt, missingAverage];
 const limits = ['本機虛構展示資料，無跨裝置同步。', '資料區間以展示營業日為準；售後與預約為本機清單全量，未限定在該日。'];
 const definitions = {
   orders: oneOf('當日建立且未取消'),
@@ -62,43 +65,56 @@ const snapshotShape = object({
 });
 const requestShape = object({
   schemaVersion: oneOf(1), requestId: requestIdValid, operation: oneOf('analysis', 'question'),
-  question: value => value === null || (typeof value === 'string' && value.trim() && Array.from(value).length <= 300),
+  question: value => value === null || (typeof value === 'string' && value.trim() && value.length <= 300),
   snapshot: snapshotShape
 });
 
 function privateQuestion(question) {
-  return /[@＠]|(?:[+＋]?\d[\s().-]*){7,}|[A-Z]\d{9}|\bU[a-f0-9]{32}\b|(?:電話|手機|姓名|聯絡人|地址|LINE\s*(?:USER\s*)?ID|電子郵件|密碼|TOKEN|API\s*KEY|薪資明細)\s*[:：=]|(?:https?:\/\/|\b(?:sk-|eyJ)[A-Za-z0-9_-]{12})/iu.test(question.normalize('NFKC'));
+  return /[@＠]|(?:[+＋]?\d[\s().-]*){7,}|[A-Z]\d{9}|\bU[a-f0-9]{32}\b|(?:電話|手機|姓名|聯絡人|地址|LINE\s*(?:USER\s*)?ID|電子郵件|密碼|TOKEN|API\s*KEY|薪資明細)\s*[:：=]|(?:https?:\/\/|\b(?:sk-|eyJ)[A-Za-z0-9_-]{12})/iu.test(question.normalize('NFKC')) ||
+    /AIza[\w-]{20,}|\bBearer\s+\S+/i.test(question);
 }
 
 const distinct = (rows, field) => new Set(rows.map(row => row[field])).size === rows.length;
-const closeMoney = (a, b) => Math.abs(a - b) <= 0.000001;
+const closeMoney = (a, b) => Math.abs(a - b) < 0.000001;
 const inventoryStatus = item => item.quantity === 0 ? '缺料' : item.quantity < item.safety ? '低於安全庫存' : '正常';
 
-export function validateRequest(input, acceptReplenishments) {
-  if (!requestShape(input)) return false;
+export function requestValidationIssue(input, acceptReplenishments = false) {
+  if (!requestShape(input)) return 'REQUEST_SHAPE';
+  if (JSON.stringify(input).length > 32_000) return 'REQUEST_SIZE';
   const { snapshot: s, question, operation } = input;
-  if (operation === 'analysis' ? question !== null : question === null || privateQuestion(question)) return false;
+  if (operation === 'analysis' ? question !== null : question === null || privateQuestion(question)) return 'QUESTION_POLICY';
   if (s.period.startDate !== s.displayDate || s.period.endDate !== s.displayDate ||
-      (s.sourceUpdatedAt !== null && Date.parse(s.sourceUpdatedAt) > Date.parse(s.capturedAt))) return false;
+      (s.sourceUpdatedAt !== null && Date.parse(s.sourceUpdatedAt) > Date.parse(s.capturedAt))) return 'DATE_RANGE';
   if (s.sources.length !== sources.length || !distinct(s.sources, 'source') ||
-      s.sources.some(row => row.state !== (row.source === 'local-demo' ? 'available' : 'unavailable'))) return false;
+      s.sources.some(row => row.state !== (row.source === 'local-demo' ? 'available' : 'unavailable'))) return 'SOURCE_POLICY';
+  const missing = new Set(s.missingData);
+  if (missing.size !== s.missingData.length || !externalMissingLabels.every(label => missing.has(label)) ||
+      (missing.has(missingUpdatedAt) && s.sourceUpdatedAt !== null) ||
+      (missing.has(missingAverage) && s.sales.pickedUpCount !== 0) ||
+      !limits.every(label => s.limitations.includes(label))) return 'DATA_NOTES';
   if (!closeMoney(s.sales.profit, s.sales.revenue - s.sales.cost) ||
       Object.entries(s.sales.orderStates).reduce((total, [key, value]) =>
         key === '已取消' ? total : total + value, 0) !== s.sales.orderCount ||
       (s.sales.pickedUpCount === 0
         ? s.sales.averageOrderValue !== null || s.sales.revenue !== 0 || s.sales.cost !== 0
-        : s.sales.averageOrderValue === null || !closeMoney(s.sales.averageOrderValue, s.sales.revenue / s.sales.pickedUpCount))) return false;
+        : s.sales.averageOrderValue === null || !closeMoney(s.sales.averageOrderValue, s.sales.revenue / s.sales.pickedUpCount))) return 'SALES_TOTALS';
   const { items, replenishments } = s.inventory;
   if (!distinct(items, 'product') || items.some(item => item.safety > item.target || item.status !== inventoryStatus(item)) ||
       s.inventory.alertCount !== items.filter(item => item.status !== '正常').length ||
       (!acceptReplenishments && replenishments.length) || !distinct(replenishments, 'product') ||
-      replenishments.some(row => !items.some(item => item.product === row.product))) return false;
+      replenishments.some(row => !items.some(item => item.product === row.product))) return 'INVENTORY_POLICY';
   const { shiftCount, absentCount, slots } = s.workforce;
   if (absentCount > shiftCount || !distinct(slots, 'time') || slots.some(slot =>
-    slot.assigned > shiftCount - absentCount || slot.gap !== Math.max(0, slot.required - slot.assigned))) return false;
-  return s.customerService.maintenanceDue <= s.customerService.maintenanceCount;
+    slot.assigned > shiftCount - absentCount || slot.gap !== Math.max(0, slot.required - slot.assigned))) return 'WORKFORCE_TOTALS';
+  return s.customerService.maintenanceDue > s.customerService.maintenanceCount ? 'SERVICE_TOTALS' : null;
 }
 
+// End of standalone n8n request contract.
+export function validateRequest(input, acceptReplenishments) {
+  return requestValidationIssue(input, acceptReplenishments) === null;
+}
+
+const text = value => typeof value === 'string' && value.trim().length > 0 && value.length <= 2000;
 const area = oneOf('sales', 'inventory', 'workforce', 'customerService');
 const resultShape = object({
   summary: text, findings: list(object({ area, text }), 40),

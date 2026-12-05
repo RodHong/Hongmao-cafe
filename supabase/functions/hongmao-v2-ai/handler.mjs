@@ -1,7 +1,7 @@
-import { requestIdValid, validateRequest, upstreamResult, withVerifiedMetrics } from './contract.mjs';
+import { jsonContentType, requestIdValid, validateRequest, upstreamResult, withVerifiedMetrics } from './contract.mjs';
 
 export async function readBoundedJson(message, maxBytes) {
-  if (!/^application\/json(?:\s*;|$)/i.test(message.headers.get('content-type') ?? '')) throw new Error('content-type');
+  if (!jsonContentType(message.headers.get('content-type'))) throw new Error('content-type');
   if (Number(message.headers.get('content-length')) > maxBytes) throw new Error('body-size');
   const reader = message.body?.getReader();
   if (!reader) throw new Error('missing-body');

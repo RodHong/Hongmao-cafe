@@ -1,5 +1,12 @@
 # 版本變更紀錄
 
+## T07-C.3g Edge 與 n8n Schema v1（2026-12-05）
+
+- 共用 Edge 的請求驗證並交付完整 n8n Code 節點。支援兩種有條件的展示缺失說明，補齊限制、統計、精度與識別碼的共同驗證。
+- 保留 n8n 測試包絡、公開錯誤形狀和 Gemini 下游欄位，失敗節點加上固定內部分類。更新 Dashboard 單檔及手動部署步驟。
+- Node 共用案例及 Gemini 替身回歸通過，遠端部署由 PM／PO 驗收後執行。
+
+
 ## T07-C.3f Supabase Edge 資料庫 TLS（2026-12-05）
 
 - 新增必要的 `HONGMAO_V2_AI_DATABASE_CA_PEM`，使用 Dashboard 官方 CA 驗證資料庫憑證與 DSN 主機名稱。缺少有效 CA 或握手失敗時回通用 503。
