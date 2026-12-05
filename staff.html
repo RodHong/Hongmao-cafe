@@ -39,6 +39,7 @@
         </fieldset>
         <button class="primary" type="submit">進入展示平台 <span aria-hidden="true">→</span></button>
       </form>
+      <a class="ai-brief-link" href="./exhibition.html">返回展示首頁</a>
     </section>
   </main>
 
@@ -62,6 +63,11 @@
       <header class="topbar">
         <div class="top-controls">
           <span class="mode" id="workspace-mode">展示模式</span>
+          <details id="exhibition-role-picker" class="exhibition-role-picker" hidden>
+            <summary class="logout">切換體驗身分</summary>
+            <div><button class="logout" type="button" data-exhibition-role="staff">以店員身分體驗</button>
+              <button class="logout" type="button" data-exhibition-role="manager">以店長身分體驗</button></div>
+          </details>
           <a class="exhibition-return logout" id="exhibition-return" href="./exhibition.html" hidden>返回展覽首頁</a>
           <div class="switcher" id="switcher" role="group" aria-label="切換工作介面" hidden>
             <button type="button" data-view="staff" aria-pressed="false">店員工作台</button>

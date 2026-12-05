@@ -11,7 +11,8 @@
   min-height: 76px;
 }
 .exhibition-header small { color: var(--muted); }
-.exhibition-header > a { color: var(--green); font-size: .88rem; font-weight: 750; }
+.exhibition-nav { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 7px 15px; }
+.exhibition-nav a { color: var(--green); font-size: .88rem; font-weight: 750; text-underline-offset: 3px; }
 .exhibition-main { padding-bottom: 32px; }
 
 .exhibition-hero {
@@ -45,6 +46,7 @@
   list-style: none;
 }
 .experience-roles { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.experience-connected { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .experience-scenarios { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 .experience-roles li, .experience-scenarios li {
   display: flex;
@@ -67,7 +69,7 @@
 @media (max-width: 650px) {
   .exhibition-header, .exhibition-main { width: calc(100% - 28px); }
   .exhibition-header { min-height: 65px; }
-  .exhibition-header > a { font-size: .78rem; }
+  .exhibition-nav a { font-size: .78rem; }
   .experience-roles { grid-template-columns: 1fr; }
   .experience-scenarios { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }

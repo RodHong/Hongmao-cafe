@@ -21,6 +21,28 @@ const cockpitConfig = Object.freeze({
   publishableKey: cockpitDeployment.publishableKey
 });
 
+function configureCockpitReturn() {
+  const link = document.querySelector('#cockpit-exhibition-return');
+  const href = cockpitDeployment.exhibitionHome;
+  if (href) {
+    try {
+      const url = new URL(href);
+      if (url.protocol !== 'https:' || url.username || url.password || url.search || url.hash) return;
+      link.href = url.href;
+      link.rel = 'noreferrer';
+    } catch {
+      return;
+    }
+  } else if (window.location.pathname.endsWith('/ai-cockpit.html')) {
+    link.href = './exhibition.html';
+  } else {
+    return;
+  }
+  link.hidden = false;
+}
+
+configureCockpitReturn();
+
 function createCockpitAuth(onChange) {
   let session = null;
   let signInRequest = null;

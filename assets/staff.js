@@ -27,6 +27,7 @@ const navLinks = document.querySelectorAll('[data-nav]');
 const staffPanel = document.querySelector('#staff-panel');
 const managerPanel = document.querySelector('#manager-panel');
 
+const exhibitionRolePicker = document.querySelector('#exhibition-role-picker');
 const exhibitionReturn = document.querySelector('#exhibition-return');
 const logout = document.querySelector('#logout');
 let account = null;
@@ -65,6 +66,11 @@ function startDemo(role, fromExhibition = false) {
   document.querySelector('#avatar').textContent = account.name[0];
   document.querySelector('#workspace-mode').textContent = exhibitionSession ? '展覽體驗' : '展示模式';
   exhibitionReturn.hidden = !exhibitionSession;
+  exhibitionRolePicker.hidden = !exhibitionSession;
+  exhibitionRolePicker.open = false;
+  for (const button of exhibitionRolePicker.querySelectorAll('[data-exhibition-role]')) {
+    button.disabled = button.dataset.exhibitionRole === role;
+  }
   logout.textContent = demoStore.scenario() ? '結束情境' : exhibitionSession ? '結束體驗' : '登出';
   switcher.hidden = !account.canManage;
   login.hidden = true;
@@ -80,6 +86,14 @@ loginForm.addEventListener('submit', event => {
 for (const button of viewButtons) {
   button.addEventListener('click', () => showView(button.dataset.view));
 }
+
+exhibitionRolePicker.addEventListener('click', event => {
+  const button = event.target.closest('[data-exhibition-role]');
+  if (!button || !exhibitionSession || !account || button.disabled) return;
+  if (moduleDialog.open) moduleDialog.close();
+  clearAiSession();
+  startDemo(button.dataset.exhibitionRole, true);
+});
 
 function endDemo() {
   const returnToExhibition = exhibitionSession;
@@ -396,12 +410,21 @@ if (requestedRole.length || requestedScenario.length) {
   // Keep only the scenario ID across in-page links and refresh. The visitor
   // must select a role again after refresh; records remain in this tab.
   if (!sceneReady) demoOptions.delete('scenario');
+  const landing = sceneReady && validRole && requestedRole[0] === 'manager' &&
+    location.hash === '#manager-partners' ? '#manager-partners' : '';
   const remainingQuery = demoOptions.toString();
   if (requestedRole.length || !sceneReady) {
-    history.replaceState(null, '', location.pathname + (remainingQuery ? '?' + remainingQuery : ''));
+    history.replaceState(null, '', location.pathname + (remainingQuery ? '?' + remainingQuery : '') + landing);
   }
-  if (sceneReady && validRole) startDemo(requestedRole[0], true);
-  else if (!sceneReady && scenarioLoginError.hidden) {
+  if (sceneReady && validRole) {
+    startDemo(requestedRole[0], true);
+    if (landing) {
+      const section = document.querySelector(landing);
+      section.tabIndex = -1;
+      section.focus();
+      section.scrollIntoView();
+    }
+  } else if (!sceneReady && scenarioLoginError.hidden) {
     localStatus(scenarioLoginError, '沒有找到此展示情境，請返回展覽首頁重新選擇。', true);
   }
 }

@@ -11,7 +11,7 @@
 
 1. 從 repository 根目錄產生靜態包：`node scripts/build-ai-cockpit.mjs /tmp/hongmao-cockpit-release`。輸出目錄須為空。產物只有獨立頁面、所需資源與安全回應標頭。只上傳該輸出目錄，避免將整個 GitHub 專案部署到駕駛艙 origin。
 2. 優先評估獨立 Cloudflare Pages 專案，以 Direct Upload 或既有核准流程發布。固定一個專用 `https://<project>.pages.dev` 或自訂網域。暫存預覽網址與既有 `rodhong.github.io` 不作為上線 origin。Pages 可讀取包內 `_headers`。部署前由 PO 核對當期方案、費用與團隊權限。GitHub Pages 相同主機的不同路徑不能隔離來源。[Cloudflare Pages Direct Upload](https://developers.cloudflare.com/pages/get-started/direct-upload/) · [Cloudflare Pages 回應標頭](https://developers.cloudflare.com/pages/configuration/headers/)
-3. 在**輸出目錄**的 `assets/ai-cockpit-config.js` 填入核准 origin（無尾斜線）與獨立 V2 的 `sb_publishable_…`。其餘帳密由主持人在瀏覽器輸入，Webhook Key、資料庫密碼與 Service Role 憑證都留在既有服務端。Repo 設定維持空值。部署包含固定 V2 連線 CSP，Cloudflare 再以 HTTP `frame-ancestors 'none'` 防嵌入。實際部署後用瀏覽器確認 CSP、origin 與 Config 無快取問題。
+3. 在**輸出目錄**的 `assets/ai-cockpit-config.js` 填入核准 origin（無尾斜線）與獨立 V2 的 `sb_publishable_…`。其餘帳密由主持人在瀏覽器輸入，Webhook Key、資料庫密碼與 Service Role 憑證都留在既有服務端。Repo 設定維持空值。G.1 版另有選填的 `exhibitionHome`，只在 PO 核定展示首頁的 HTTPS URL 後設定，不帶查詢參數或片段。部署包含固定 V2 連線 CSP，Cloudflare 再以 HTTP `frame-ancestors 'none'` 防嵌入。實際部署後用瀏覽器確認 CSP、origin 與 Config 無快取問題。
 4. 保持 `HONGMAO_V2_AI_ENABLED=false`，另獲批准時由 PO 將**唯一核定 origin**加入 V2 Edge CORS，核對 V2 專用帳號與既有 allowlist。使用一般 V2 測試帳號與店長帳號先驗證 Auth、記憶體會話、未啟用 503、登出與重整。服務停用時會先回 503，因此店長與非店長的真實 Edge 判定只能在另獲批准的驗收窗口重測。
 5. 如 PO 核准進一步的端對端驗收，才按部署手冊開啟隔離測試 Webhook 及 V2，驗證授權店長成功、一般帳號 403、失效 401。核對成功結果仍標示虛構展示資料、來源狀態、缺失與人工核對提醒。結束時先恢復 AI 停用並登出測試會話。C.3h 的遠端併發、限流與撤銷複驗維持在 T08。
 
