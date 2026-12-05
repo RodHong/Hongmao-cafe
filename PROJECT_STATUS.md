@@ -18,7 +18,7 @@
 | T07-C.3 AI 中介層及 Gemini 測試準備 | 本地驗證完成，未啟用 | Edge Function、展示資料契約、伺服器角色及入場控制、前端測試／備援模式。 |
 | T07-C.3c 非空補貨測試 | 負責人確認完成 | n8n 回 HTTP 200，Gemini 辨識既有補貨申請並避免重複叫貨。 |
 | T07-C.3d 共用 Supabase 邏輯隔離 | 隔離設計完成，遠端部署受阻 | 評估共用 Auth／DB；預設 hosted 專案級密鑰注入不符合 V2 執行隔離。 |
-| T07-C.3e 獨立 Supabase 託管方案 | 程式、手冊與本機驗證完成 | 只允許 `fmaucoicgolaiwojdiiz`，待專案負責人手動執行遠端 preflight 及停用部署。 |
+| T07-C.3e 獨立 Supabase 託管方案 | 程式、手冊與本機驗證完成 | 只允許 `fmaucoicgolaiwojdiiz`，V2 preflight 回報自動 RLS 函式的 PUBLIC EXECUTE，前三組結果待補查，暫停 migration。 |
 | T07-C.3f～g | 待隔離部署與實際驗收 | V2 Auth、DB TLS/pooler、n8n 與受控前端接入均待驗證。 |
 | T07-D 企業情境體驗 | 初步驗收通過，已推送 `53f464e` | 四情境、分頁隔離、即時差異與一鍵重置；真實 AI 維持關閉。 |
 | T07-D.1 跨組營運及排班入口 | 本機完成，待驗收 | 只在展示店長介面顯示經組員確認的新分頁連結，與 V2 本機情境隔離。 |
@@ -353,3 +353,9 @@ T02 建立清單並執行靜態核對。下列互動案例留待瀏覽器回歸�
 - 交付 `AI_EDGE_SETUP.md`、部署前及部署後唯讀 SQL、單檔 migration、精確回滾 SQL、完整 Edge Function 來源與 Dashboard 單檔。C.3d 共用 hosted 封鎖結論維持；C.3c 非空補貨既有驗收保留，開關預設停用。
 - 本機驗證：10 項 Node 測試、Deno 型別檢查與離線入口替身、PGlite 部署／回滾及 ACL/RLS 測試。Chromium 1440×900、768×1024、390×844、320×740 通過 AI 展示與備援、四個企業情境、重置、角色切換及組員外站入口攔截。無正式網路操作。
 - 下一步由負責人確認 V2 Dashboard 設定、執行唯讀檢查及停用部署。實際 hosted 注入、部署角色 Auth 可見性、V2 Auth、TLS／連線池、n8n／Gemini、展覽前端的真實工作階段仍待在隔離驗收中確認。
+
+
+### T07-C.3e 遠端 preflight 後續（2026-12-05）
+
+- 負責人回報獨立 V2 專案的末組 preflight 發現 `public.rls_auto_enable()` 有 PUBLIC EXECUTE，尚未套用 migration。新版 preflight 將四組結果放在一列。前三組待負責人重查，函式實際型別、擁有者及相依性也待唯讀診斷。
+- 增加自動 RLS 函式的唯讀診斷與獨立 ACL 演練流程。部署文件記錄精確權限變更及回復條件，保持原資料庫 migration、runtime 權限閘門與 V2 回滾 SQL。

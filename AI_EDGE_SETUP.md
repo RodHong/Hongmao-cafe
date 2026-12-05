@@ -10,8 +10,38 @@ Hosted Edge 只在系統提供的 `SUPABASE_URL` 為 `https://fmaucoicgolaiwojdi
 
 1. 開啟 [V2 Supabase Dashboard](https://supabase.com/dashboard/project/fmaucoicgolaiwojdiiz)。確認 Data API 仍啟用、新表自動授予 API 權限仍關閉、public 新表自動 RLS 仍啟用。確認 Data API 的 **Exposed schemas** 不含 `hongmao_v2_ai_private`。保留既有 API 設定。
 2. 在 **Edge Functions** 與 **Secrets** 檢查 slug `hongmao-v2-ai` 與 `HONGMAO_V2_AI_*` 名稱。若同名物件已存在，停止並核對來源。檢查是否有不屬於 V2 展示的自訂憑證，只看名稱和用途。
-3. 用預定的部署角色，在 **SQL Editor → New query** 貼上完整的 [部署前唯讀 SQL](supabase/review/preflight_hongmao_v2_ai.sql)。首段名稱衝突和末段 PUBLIC 權限檢查都應是零列。Auth 欄位檢查五列均須為 true，管理角色的權限、版本與 Auth 可見性欄位也都須為 true。若介面只顯示一組查詢結果，可分次選取四段 SELECT 查看。這些 SELECT 不會讀取 Auth 人員資料。
-4. 若發現衝突、PUBLIC 讓新角色能存取其他物件，或原部署角色看不到有效 Auth 工作階段，保留停用並回報。禁止藉口部署去關閉 RLS、變更 Auth ACL、授予 BYPASSRLS、擴大 exposed schemas 或使用高權限 DB 連線代替。
+3. 用預定的部署角色，在 **SQL Editor → New query** 貼上新版 [部署前唯讀 SQL](supabase/review/preflight_hongmao_v2_ai.sql)。新版只回傳一列，四組檢查分別位於四欄，避免 SQL Editor 只顯示末組查詢。這份查詢只讀系統目錄和權限。
+4. `conflicts` 和 `public_blockers` 均須為 `[]`。`auth_columns` 須有五筆，兩個布林欄均為 true。`deployer_checks` 須顯示預定部署角色，所有布林欄均為 true。任何阻擋或查無結果時暫停 migration，保留 AI 停用。
+
+### 自動 RLS 函式出現在 PUBLIC 檢查
+
+Supabase 官方文件示範 `rls_auto_enable()` 以 `RETURNS event_trigger` 和 `SECURITY DEFINER` 搭配 `ddl_command_end`，為 `public` 新表啟用 RLS。Supabase 也提供 Dashboard 一鍵設定。PostgreSQL 預設授予新函式 `PUBLIC EXECUTE`，因此即使關閉 Data API 自動授權，特定函式仍可能有 PUBLIC 權限。專案中的實際擁有者、函式型別及 ACL 以唯讀查詢為準。[Supabase 事件觸發器](https://supabase.com/docs/guides/database/postgres/event-triggers) · [Dashboard 一鍵設定](https://supabase.com/blog/supabase-security-2025-retro) · [PostgreSQL 預設權限](https://www.postgresql.org/docs/17/ddl-priv.html)
+
+1. 貼上 [自動 RLS 唯讀診斷 SQL](supabase/review/diagnose_auto_rls.sql)。確認 `found=true`、`routine_kind=f`、`return_type=event_trigger`，記錄 `security_definer`、擁有者、ACL 的授權者及依賴的事件觸發器。預期看到啟用中的 `ddl_command_end`，並涵蓋 `CREATE TABLE`。常見啟用值 `O` 適用於一般工作階段，`A` 為一律啟用。另核對 `owning_extensions` 及部署者是否具有授權能力。若型別、依賴或管理權限與預期不符，先向 Supabase 確認，維持停用。
+2. 一般 PostgreSQL 事件觸發路徑依函式 OID 叫用已安裝的觸發器，觸發當下不重新檢查造成 DDL 的角色是否有該函式的 EXECUTE。經確認為上述專用函式後，可評估只撤除這一個函式的 PUBLIC EXECUTE，並保留事件觸發器、擁有者、函式定義及已核准角色的明示授權。個別明示或繼承的 EXECUTE 可能仍存在，須另外核對，不批次撤銷。此結論依 PostgreSQL 實作及本機測試，Supabase 托管專案上的實際驗證需另行授權。[PostgreSQL 事件觸發行為](https://www.postgresql.org/docs/17/event-trigger-definition.html) · [PostgreSQL 17 EventTriggerInvoke](https://github.com/postgres/postgres/blob/REL_17_STABLE/src/backend/commands/event_trigger.c)
+3. 若取得專案負責人核准，且確認原 ACL 只有函式擁有者授予的一筆普通 PUBLIC EXECUTE，可由原授權者先在 V2 專案執行下列**整段回滾演練**。先確認測試表名未被占用。演練會暫時更動 ACL 和建立空表，在同一交易內回滾。確認 `public_execute=false`、`rls_enabled=true`，再重跑診斷確認原 ACL 與 trigger 仍存在。若觸發器為 Supabase 管理物件且現有角色無權處理，請交由 Supabase 確認，不移轉擁有權。
+
+```sql
+begin;
+set local lock_timeout = '3s';
+revoke execute on function public.rls_auto_enable() from public restrict;
+create table public.hongmao_v2_rls_probe_20261205 (id integer);
+select
+  exists (
+    select 1 from pg_catalog.pg_proc p
+    cross join lateral pg_catalog.aclexplode(coalesce(p.proacl, pg_catalog.acldefault('f', p.proowner))) a
+    where p.oid = 'public.rls_auto_enable()'::pg_catalog.regprocedure
+      and a.grantee = 0 and a.privilege_type = 'EXECUTE'
+  ) as public_execute,
+  c.relrowsecurity as rls_enabled
+from pg_catalog.pg_class c
+where c.oid = 'public.hongmao_v2_rls_probe_20261205'::pg_catalog.regclass;
+rollback;
+```
+
+4. 只有演練通過並另獲准套用時，才單獨保留該筆 `REVOKE EXECUTE … FROM PUBLIC RESTRICT`，記錄當前 ACL、授權者及 trigger。再跑完整 preflight，四組皆符合才執行 V2 migration。若需回復這一筆已核准的變更，由同一授權者執行 `grant execute on function public.rls_auto_enable() to public;`，比對有效 ACL 和 trigger。若原 `proacl` 為 NULL，恢復的是相同的有效授權，目錄可能記為明示 ACL。ACL 修正與 V2 migration 分開管理，V2 回滾腳本只處理 V2 物件。
+
+不在 preflight 或 migration 加入函式白名單。保留自動 RLS 及平台物件，避免更動其他函式、全域預設權限和既有角色。若 ACL 修正受阻或演練未通過，部署仍暫停。
 
 ## 3. 一次性資料庫部署
 

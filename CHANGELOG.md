@@ -1,5 +1,10 @@
 # 版本變更紀錄
 
+## T07-C.3e 自動 RLS 部署前排查（2026-12-05）
+
+- 唯讀 preflight 改成單列四欄，供 Dashboard 一次檢視。新增自動 RLS 函式、ACL 及事件觸發器的唯讀診斷與單一 ACL 的回滾演練說明。
+- PUBLIC 權限仍是部署阻擋條件，沿用原 migration 與 V2 回滾 SQL。遠端診斷後續與部署仍待負責人處理。
+
 ## V2.0 獨立 Supabase hosted Edge 部署準備（T07-C.3e）
 
 - Edge 與前端測試端點限定獨立 V2 專案 `fmaucoicgolaiwojdiiz`，維持預設停用、現有 API 契約及展示隔離。
