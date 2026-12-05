@@ -14,15 +14,18 @@ const snapshotHandoff = (() => {
     decision: '店長綜合營運分析與決策建議'
   };
   const errorText = {
-    size: '檔案超過 32 KiB 上限，請重新匯出。',
-    json: '無法讀取 UTF-8 JSON，請選擇原始匯出檔案。',
-    schema: '檔案不符合展示快照 Schema v1，請從展示網站重新匯出。',
-    expired: '快照已超過 30 分鐘，請重新匯出。',
-    future: '快照擷取時間超前，請確認兩台裝置的時間後重新匯出。',
+    size: '檔案超過 32 KiB 上限，請從展示站重新下載。',
+    json: '無法讀取檔案，請選擇從展示站下載的原始營運資料檔。',
+    schema: '檔案格式不符，請從展示站重新下載營運資料。',
+    expired: '營運資料已超過 30 分鐘，請重新傳送或下載。',
+    future: '資料整理時間晚於目前時間，請確認裝置時間後重新傳送或下載。',
     read: '無法讀取這個檔案，請重新選取。'
   };
   class HandoffError extends Error {
-    constructor(code) { super(errorText[code]); }
+    constructor(code) {
+      super(errorText[code]);
+      if (code === 'size') this.publicMessage = '檔案太大，請重新下載營運資料後再試一次。';
+    }
   }
   const exact = (value, keys) => value !== null && typeof value === 'object' &&
     !Array.isArray(value) && Object.keys(value).length === keys.length &&

@@ -59,22 +59,22 @@
     </section>
     <div id="cockpit-workspace" hidden>
       <section class="panel cockpit-handoff" aria-labelledby="handoff-title">
-        <div class="section-heading"><h2 id="handoff-title">營運快照來源</h2><span class="tag">虛構展示資料</span></div>
+        <div class="section-heading"><h2 id="handoff-title">資料來源</h2><span class="tag">虛構展示資料</span></div>
         <p id="handoff-mode" role="status">目前使用駕駛艙本機展示資料。</p>
-        <p class="muted" id="handoff-help">可從展示站一鍵交接，或手動匯入 30 分鐘內的展示 JSON（上限 32 KiB）。請先核對來源與摘要，再採用快照。</p>
+        <p class="muted" id="handoff-help">可從展示站一鍵交接給 AI，或載入 30 分鐘內下載的營運資料。請先核對資料來源與營運資料摘要，再採用。</p>
         <div>
-          <button class="logout" type="button" id="handoff-select" aria-describedby="handoff-help">匯入 AI 營運快照</button>
+          <button class="logout" type="button" id="handoff-select" aria-describedby="handoff-help">載入營運資料</button>
           <input type="file" id="handoff-file" accept=".json,application/json" hidden>
         </div>
         <p class="data-status" id="handoff-status" role="status" hidden></p>
         <div id="handoff-preview" hidden>
           <dl class="ai-metadata" id="handoff-metadata"></dl>
           <p id="handoff-summary"></p>
-          <p class="muted" id="handoff-replenishments" hidden>快照含補貨申請。若 Edge 或 n8n 未開放補貨，送出會遭拒絕。可使用建立補貨申請前的有效快照，或清除匯入並改用駕駛艙資料。</p>
+          <p class="muted" id="handoff-replenishments" hidden>這份資料含補貨申請。若分析服務不接受補貨資料，請使用建立申請前的有效營運資料，或改用駕駛艙展示資料。</p>
         </div>
         <div class="ai-actions">
-          <button class="primary" type="button" id="handoff-accept" hidden>採用匯入快照</button>
-          <button class="logout" type="button" id="handoff-reset" hidden>清除匯入並使用駕駛艙資料</button>
+          <button class="primary" type="button" id="handoff-accept" hidden>採用營運資料</button>
+          <button class="logout" type="button" id="handoff-reset" hidden>改用駕駛艙展示資料</button>
         </div>
       </section>
           <section class="module-section ai-workspace" id="manager-analysis" aria-labelledby="ai-title">
@@ -94,10 +94,10 @@
                 <ul id="ai-sources"></ul>
               </details>
               <div class="ai-actions">
-                <button class="primary ai-run" id="ai-run" type="button">產生 Gemini 分析</button>
+                <button class="primary ai-run" id="ai-run" type="button">開始 AI 分析</button>
                 <button class="logout" id="ai-retry" type="button" hidden>重新分析</button>
               </div>
-              <div id="ai-progress" class="cockpit-progress" role="status" hidden><span aria-hidden="true"></span>正在等待 Gemini 回應</div>
+              <div id="ai-progress" class="cockpit-progress" role="status" hidden><span aria-hidden="true"></span>正在等待 AI 回應</div>
               <p id="ai-status" class="data-status" role="status"></p>
               <section id="ai-history" aria-labelledby="ai-history-title">
                 <h3 id="ai-history-title">最近一次成功分析</h3>
@@ -106,13 +106,14 @@
               </section>
             </div>
             <section class="panel ai-panel ai-questions" aria-labelledby="ai-qa-title">
-              <div class="section-heading"><h3 id="ai-qa-title">營運問答</h3><span class="tag">Gemini 測試</span></div>
+              <div class="section-heading"><h3 id="ai-qa-title">AI 營運問答</h3><span class="tag">主持人專用</span></div>
+              <p class="muted">使用虛構展示資料。AI 只提供建議，營運操作仍須由人員執行。</p>
               <div id="ai-prompts" class="ai-prompts"></div>
               <form id="ai-question-form">
                 <label for="ai-question">自訂營運問題</label>
                 <textarea id="ai-question" required maxlength="300" rows="2" placeholder="例如：哪些品項需要先補貨？"></textarea>
                 <p class="muted">最多 300 字。請勿輸入姓名、聯絡資訊或其他個資。</p>
-                <button class="primary ai-run" id="ai-ask" type="submit">詢問 Gemini</button>
+                <button class="primary ai-run" id="ai-ask" type="submit">詢問 AI</button>
               </form>
               <p id="ai-question-status" class="data-status" role="status"></p>
               <p id="ai-answer" class="ai-answer" hidden></p>

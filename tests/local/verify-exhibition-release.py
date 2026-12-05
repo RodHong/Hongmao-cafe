@@ -86,7 +86,7 @@ with TemporaryDirectory() as tmp, sync_playwright() as p:
                     assert body["snapshot"]["inventory"]["replenishments"]
                     route.fulfill(status=400, headers=cors, json={
                         "schemaVersion": 1, "requestId": body["requestId"],
-                        "error": {"code": "INVALID_REQUEST", "message": "請求不符合展示資料規格。"},
+                        "error": {"code": "INVALID_REQUEST", "message": "展示快照不符合資料規格。"},
                     })
                     return
             errors.append(request.url)
@@ -176,11 +176,11 @@ with TemporaryDirectory() as tmp, sync_playwright() as p:
         ai.locator("#handoff-file").set_input_files({
             "name": "snapshot.json", "mimeType": "application/json", "buffer": payload,
         })
-        expect(ai.locator("#handoff-replenishments")).to_contain_text("送出會遭拒絕")
+        expect(ai.locator("#handoff-replenishments")).to_contain_text("若分析服務不接受補貨資料")
         ai.locator("#handoff-accept").click()
         assert not ai_requests
         ai.locator("#ai-run").click()
-        expect(ai.locator("#ai-status")).to_contain_text("請求不符合展示資料規格")
+        expect(ai.locator("#ai-status")).to_contain_text("展示資料不符合資料規格")
         expect(ai.locator("#ai-results")).to_be_empty()
         assert len(ai_requests) == 1
         ai.locator("#handoff-reset").click()

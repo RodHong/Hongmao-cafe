@@ -19,9 +19,9 @@ function createCockpitSnapshotReceiver(configured, isSignedIn) {
     if (file) {
       try {
         snapshotHandoff.checkFreshness(file);
-        cockpitHandoff.stage(file, '一鍵交接');
+        cockpitHandoff.stage(file, '一鍵交接給 AI');
       } catch (error) {
-        localStatus(notice, error.message + ' 也可使用手動 JSON 匯入。', true);
+        localStatus(notice, error.message + ' 也可使用「載入營運資料」。', true);
       }
     }
   }
@@ -66,10 +66,10 @@ function createCockpitSnapshotReceiver(configured, isSignedIn) {
       if (signedIn) {
         showPending();
       } else {
-        localStatus(notice, '已收到一鍵交接的展示快照。主持人登入後即可檢視摘要與採用。');
+        localStatus(notice, '已收到展示營運資料。主持人登入後即可檢視營運資料摘要並採用。');
         expiryTimer = setTimeout(() => {
           clearPending();
-          localStatus(notice, '交接快照已過期，請回展示站重新交接。', true);
+          localStatus(notice, '營運資料已過期，請回展示站重新傳送。', true);
         }, snapshotHandoff.expiresAt(file) - Date.now());
       }
       reply('done', packet.id, { result: signedIn ? 'review' : 'sign-in' });

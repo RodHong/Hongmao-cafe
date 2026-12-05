@@ -34,6 +34,7 @@ def sign_in(page):
 def download_snapshot(page, source):
     with page.expect_download() as download:
         page.locator(f'[data-snapshot-export="{source}"]').click()
+    assert download.value.suggested_filename.startswith("烘貓咖啡-營運資料-")
     return json.loads(download.value.path().read_bytes())
 
 
@@ -44,11 +45,11 @@ def upload_snapshot(page, value):
     })
 
 
-def capture_handoff(page, width):
+def capture_handoff(page, width, case="snapshot-import"):
     if args.screenshots:
         # Keep the heading and imported-data review in a single viewport-width capture.
         page.locator(".cockpit-handoff").screenshot(
-            path=args.screenshots / f"snapshot-import-{width}.png", animations="disabled")
+            path=args.screenshots / f"{case}-{width}.png", animations="disabled")
 
 
 def capture(page, name):
@@ -111,6 +112,9 @@ with sync_playwright() as playwright:
                 if result_mode in ["pending", "timeout"]:
                     held.append((route, payload))
                     return
+                if result_mode == "mismatched-response":
+                    route.fulfill(status=200, headers=cors, json={"schemaVersion": 1, "requestId": "fixture-mismatch"})
+                    return
                 if result_mode == "disabled":
                     route.fulfill(status=503, headers=cors, json={
                         "schemaVersion": 1, "requestId": None,
@@ -131,6 +135,7 @@ with sync_playwright() as playwright:
             route.fulfill(status=200, headers=cors, json={
                 **reply, "mode": "gemini-test", "requestId": payload["requestId"], "result": {
                     **reply["result"], "missingData": payload["snapshot"]["missingData"],
+                    "limitations": ["本機虛構展示快照，非正式營運資料。"],
                     "answer": "Gemini 問答替身結果。" if payload["operation"] == "question" else None}})
 
         page.route("**/*", route_request)
@@ -149,9 +154,13 @@ with sync_playwright() as playwright:
         expect(page.locator("#ai-connection")).to_contain_text("首次分析由服務端驗證")
         assert page.evaluate("document.documentElement.scrollWidth === innerWidth")
         result_mode = "pending"
-        page.locator("#ai-run").click()
+        page.get_by_role("button", name="開始 AI 分析", exact=True).click()
+        expect(page.locator("#ai-progress")).to_have_text("正在等待 AI 回應")
         expect(page.locator("#ai-progress")).to_be_visible()
-        expect(page.locator("#ai-ask")).to_be_disabled()
+        expect(page.get_by_role("button", name="詢問 AI", exact=True)).to_be_disabled()
+        if args.screenshots and w in (1440, 390):
+            page.locator("#manager-analysis > .panel").first.screenshot(
+                path=args.screenshots / f"analysis-waiting-{w}.png", animations="disabled")
         page.evaluate("executeAi('analysis'); executeAi('question');")
         assert calls["edge"] == 1
         pending, payload = held.pop()
@@ -159,11 +168,22 @@ with sync_playwright() as playwright:
         complete(pending, payload)
         expect(page.locator("#ai-history-time")).to_contain_text("Gemini 真實模型測試回應")
         expect(page.locator("#ai-results")).to_contain_text("資料不足")
+        expect(page.locator("#ai-results")).to_contain_text("本機虛構展示資料")
+        expect(page.locator("#ai-results")).not_to_contain_text("快照")
         expect(page.locator("#ai-progress")).to_be_hidden()
         assert page.evaluate("document.documentElement.scrollWidth === innerWidth")
         capture(page, f"cockpit-{w}")
+        cockpit_questions = page.locator(".ai-questions")
+        expect(cockpit_questions.get_by_role("heading")).to_have_text("AI 營運問答")
+        expect(cockpit_questions.locator(".tag")).to_have_text("主持人專用")
+        expect(cockpit_questions).to_contain_text("使用虛構展示資料。AI 只提供建議，營運操作仍須由人員執行。")
+        expect(cockpit_questions).not_to_contain_text("已完成 AI 問答")
         page.get_by_role("button", name="目前庫存有哪些風險？", exact=True).click()
         expect(page.locator("#ai-answer")).to_contain_text("Gemini 問答替身結果")
+        expect(page.locator("#ai-answer")).to_contain_text("AI 建議（請核對）")
+        expect(page.locator("#ai-question-status")).to_have_text("已完成 AI 問答")
+        expect(cockpit_questions).not_to_contain_text("AI 示範")
+        expect(cockpit_questions).not_to_contain_text("AI 建議（展示資料）")
         assert page.evaluate("localStorage.length === 0 && sessionStorage.length === 0")
 
         exhibit = browser.new_page(viewport={"width": w, "height": h})
@@ -184,6 +204,21 @@ with sync_playwright() as playwright:
                 path=args.screenshots / f"snapshot-export-{w}.png", animations="disabled")
 
         exhibit.goto(exhibition_host + "/staff.html?experience=manager")
+        demo_questions = exhibit.locator(".ai-questions")
+        expect(demo_questions.get_by_role("heading")).to_have_text("AI 營運問答")
+        expect(demo_questions.locator(".tag")).to_have_text("AI 示範模式")
+        expect(demo_questions).to_contain_text("使用虛構展示資料。AI 只提供建議，營運操作仍須由人員執行。")
+        previous_edge_calls = calls["edge"]
+        demo_questions.get_by_role("button", name="目前庫存有哪些風險？", exact=True).click()
+        expect(demo_questions.locator("#ai-question-status")).to_have_text("已顯示 AI 示範回應")
+        expect(demo_questions.locator("#ai-answer")).to_contain_text("AI 建議（展示資料）")
+        expect(demo_questions).not_to_contain_text("已完成 AI 問答")
+        expect(demo_questions).not_to_contain_text("AI 建議（請核對）")
+        assert calls["edge"] == previous_edge_calls
+        assert exhibit.evaluate("document.documentElement.scrollWidth === innerWidth")
+        if args.screenshots and w in (1440, 390):
+            demo_questions.screenshot(
+                path=args.screenshots / f"question-demo-{w}.png", animations="disabled")
         before = download_snapshot(exhibit, "manager")
         exhibit.goto(exhibition_host + "/staff.html?experience=staff")
         expect(exhibit.locator('[data-snapshot-export="manager"]')).to_be_hidden()
@@ -211,24 +246,62 @@ with sync_playwright() as playwright:
                   "capturedAt": (datetime.now(timezone.utc) + timedelta(minutes=2)).strftime("%Y-%m-%dT%H:%M:%SZ")}}
         malformed_snapshot = json.loads(json.dumps(staffing))
         malformed_snapshot["snapshot"]["inventory"]["items"][0]["product"] = "private fixture"
-        for bad, message in [
-            (b"x" * 32769, "32 KiB"), (b"\xff", "UTF-8 JSON"), (b"{", "UTF-8 JSON"),
-            (invalid, "Schema v1"), (malformed_snapshot, "Schema v1"),
-            (stale, "已超過 30 分鐘"), (future, "擷取時間超前"),
+        for bad, message, case in [
+            (b"x" * 32769, "檔案太大，請重新下載營運資料後再試一次。", "oversized-file"),
+            (b"\xff", "無法讀取檔案", None),
+            (b"{", "無法讀取檔案", "invalid-json"),
+            (invalid, "檔案格式不符", None),
+            (malformed_snapshot, "檔案格式不符", "schema-rejection"),
+            (stale, "已超過 30 分鐘", None),
+            (future, "資料整理時間晚於目前時間", None),
         ]:
             upload_snapshot(page, bad)
             expect(page.locator("#handoff-status")).to_contain_text(message)
+            expect(page.locator("#handoff-mode")).to_be_hidden()
             expect(page.locator("#handoff-preview")).to_be_hidden()
+            expect(page.locator("#handoff-accept")).to_be_hidden()
+            expect(page.locator("#handoff-select")).to_be_enabled()
+            expect(page.locator("#ai-source")).to_have_text("—")
             expect(page.locator("#ai-run")).to_be_disabled()
             assert calls["edge"] == previous_calls
+            if case and w in (1440, 390):
+                capture_handoff(page, w, case)
         with page.expect_file_chooser() as chooser:
             page.locator("#handoff-select").click()
         assert chooser.value.element.get_attribute("id") == "handoff-file"
+        if w in (1440, 390):
+            page.evaluate("""() => {
+                const read = File.prototype.arrayBuffer;
+                File.prototype.arrayBuffer = function () {
+                    File.prototype.arrayBuffer = read;
+                    return new Promise((resolve, reject) => {
+                        window.finishFixtureRead = () => read.call(this).then(resolve, reject);
+                    });
+                };
+            }""")
         upload_snapshot(page, staffing)
+        if w in (1440, 390):
+            expect(page.locator("#handoff-status")).to_have_text("正在載入營運資料，請稍候……")
+            expect(page.locator("#handoff-mode")).to_be_hidden()
+            expect(page.locator("#handoff-preview")).to_be_hidden()
+            expect(page.locator("#handoff-select")).to_be_disabled()
+            expect(page.locator("#handoff-reset")).to_be_enabled()
+            expect(page.locator("#handoff-accept")).to_be_hidden()
+            expect(page.locator("#ai-source")).to_have_text("—")
+            expect(page.locator("#ai-run")).to_be_disabled()
+            expect(page.locator("#ai-ask")).to_be_disabled()
+            assert calls["edge"] == previous_calls
+            capture_handoff(page, w, "reading")
+            page.evaluate("() => finishFixtureRead()")
         assert page.evaluate("localStorage.length === 0 && sessionStorage.length === 0")
         expect(page.locator("#handoff-metadata")).to_contain_text("尖峰時段突然缺少兩名員工")
         expect(page.locator("#handoff-summary")).to_contain_text("缺勤 2 人")
-        expect(page.locator("#handoff-metadata")).to_contain_text("v2-demo-data-v1 · Schema v1")
+        expect(page.locator("#handoff-mode")).to_have_text("已收到營運資料，等待確認")
+        expect(page.locator("#handoff-status")).not_to_contain_text("正在載入營運資料")
+        expect(page.locator("#handoff-select")).to_be_enabled()
+        version = page.locator("#handoff-metadata > div").filter(has_text="營運資料版本")
+        expect(version.locator("dd")).to_have_text("第 1 版")
+        expect(page.locator("#handoff-metadata")).not_to_contain_text("v2-demo-data-v1")
         expect(page.locator("#ai-run")).to_be_disabled()
         expect(page.locator("#ai-ask")).to_be_disabled()
         expect(page.locator("#ai-results")).to_be_empty()
@@ -237,7 +310,7 @@ with sync_playwright() as playwright:
         capture_handoff(page, w)
         assert calls["edge"] == previous_calls
         page.locator("#handoff-accept").click()
-        expect(page.locator("#ai-source")).to_contain_text("匯入快照 · 店員工作台")
+        expect(page.locator("#ai-source")).to_contain_text("已接收營運資料｜店員工作台")
         assert calls["edge"] == previous_calls
         page.locator("#ai-run").click()
         expect(page.locator("#ai-history-time")).to_contain_text("Gemini 真實模型測試回應")
@@ -246,9 +319,18 @@ with sync_playwright() as playwright:
         upload_snapshot(page, after)
         expect(page.locator("#handoff-metadata")).to_contain_text("自由體驗")
         page.locator("#handoff-accept").click()
-        page.get_by_role("button", name="目前庫存有哪些風險？", exact=True).click()
-        expect(page.locator("#ai-answer")).to_be_visible()
+        expect(page.locator("#handoff-status")).to_contain_text("另行送出分析或問答")
+        page.locator("#ai-question").fill("目前庫存有哪些風險？")
+        page.get_by_role("button", name="詢問 AI", exact=True).click()
+        expect(page.locator("#ai-answer")).to_contain_text("Gemini 問答替身結果")
+        expect(page.locator("#ai-question-status")).to_have_text("已完成 AI 問答")
+        expect(page.locator("#ai-answer")).to_contain_text("AI 建議（請核對）")
+        assert page.evaluate("document.documentElement.scrollWidth === innerWidth")
         assert sent_snapshots[-1] == after["snapshot"]
+        assert calls["edge"] == previous_calls + 2
+        if args.screenshots and w in (1440, 390):
+            page.locator(".ai-questions").screenshot(
+                path=args.screenshots / f"question-service-fixture-{w}.png", animations="disabled")
         if w == 1440:
             page.evaluate("""() => {
                 const realNow = Date.now;
@@ -274,6 +356,27 @@ with sync_playwright() as playwright:
             page.locator("#ai-run").click()
             expect(page.locator("#ai-history-time")).to_contain_text("Gemini 真實模型測試回應")
             assert sent_snapshots[-1] == inventory["snapshot"]
+        if w in (1440, 390):
+            result_mode = "mismatched-response"
+            page.locator("#ai-run").click()
+            expect(page.locator("#ai-status")).to_contain_text("目前無法完成分析，請重新整理後再試。")
+            expect(page.locator("#ai-status")).not_to_contain_text("請求識別")
+            if args.screenshots:
+                page.locator("#manager-analysis > .panel").first.screenshot(
+                    path=args.screenshots / f"response-error-{w}.png", animations="disabled")
+            edge_before = calls["edge"]
+            page.evaluate("""aiGeminiClient = createGeminiTestClient(cockpitAuth.accessToken, {
+                ...cockpitConfig, endpoint: 'https://invalid.test/functions/v1/hongmao-v2-ai'
+            })""")
+            page.locator("#ai-run").click()
+            expect(page.locator("#ai-status")).to_contain_text("AI 分析服務尚未完成設定，請聯絡系統管理員。")
+            expect(page.locator("#ai-status")).not_to_contain_text("Supabase Edge Function")
+            assert calls["edge"] == edge_before
+            if args.screenshots:
+                page.locator("#manager-analysis > .panel").first.screenshot(
+                    path=args.screenshots / f"configuration-error-{w}.png", animations="disabled")
+            page.evaluate("aiGeminiClient = createGeminiTestClient(cockpitAuth.accessToken, cockpitConfig)")
+            result_mode = "success"
         print(f"{w}x{h}: scenario and manager exports, shared order data, invalid/aged/oversized import, explicit submission, reset and source isolation passed")
         if w == 1440:
             result_mode = "disabled"

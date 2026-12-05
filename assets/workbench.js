@@ -16,7 +16,7 @@ function openWorkbenchDrawer() {
     .map(row => element('li', row.alert.title + '｜' + row.alert.reason)));
   if (!workbenchDrawer.open) workbenchDrawer.showModal();
   if (location.origin !== snapshotChannel.exhibition) {
-    localStatus(workbenchDrawerStatus, '側欄僅支援核定展示網址。可獨立開啟駕駛艙並手動匯入 JSON。', true);
+    localStatus(workbenchDrawerStatus, '側欄僅支援核定展示網址。可另開駕駛艙，再使用「載入營運資料」。', true);
     return null;
   }
   if (!workbenchCockpit.hasAttribute('src')) workbenchCockpit.src = workbenchCockpitUrl;

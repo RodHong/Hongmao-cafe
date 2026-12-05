@@ -13,10 +13,11 @@ const aiPriorities = ['high', 'medium', 'low'];
 const aiErrorCodes = ['UNAVAILABLE', 'TIMEOUT', 'INVALID_REQUEST', 'INVALID_RESPONSE', 'RATE_LIMITED', 'UNAUTHORIZED', 'NETWORK'];
 
 class AiServiceError extends Error {
-  constructor(code, message, httpStatus) {
+  constructor(code, message, httpStatus, publicMessage) {
     super(message);
     this.code = code;
     this.httpStatus = httpStatus;
+    this.publicMessage = publicMessage;
   }
 }
 
@@ -58,13 +59,14 @@ function validateAiRequest(request) {
       !aiCount(service?.pendingMessages) || !aiCounts(service.appointments) || !aiCounts(service.repairs) ||
       !aiCount(service.maintenanceDue) || !aiCount(service.maintenanceCount) ||
       !aiList(snapshot.missingData, aiText) || !aiList(snapshot.limitations, aiText)) {
-    throw new AiServiceError('INVALID_REQUEST', '營運快照格式不完整，請檢查展示資料後重試。');
+    throw new AiServiceError('INVALID_REQUEST', '營運資料不完整，請確認展示資料後再試。');
   }
 }
 
 function validateAiResponse(body, request, expectedMode) {
   if (body?.schemaVersion !== 1 || body.requestId !== request.requestId) {
-    throw new AiServiceError('INVALID_RESPONSE', '服務回應版本或請求識別不符。');
+    throw new AiServiceError('INVALID_RESPONSE', '服務回應版本或請求識別不符。', undefined,
+      '目前無法完成分析，請重新整理後再試。');
   }
   if (body.error) {
     const code = aiErrorCodes.includes(body.error.code) ? body.error.code : 'INVALID_RESPONSE';
@@ -118,7 +120,8 @@ async function aiHttpTransport(request, signal, getAccessToken, config = aiConfi
       endpoint.pathname !== '/functions/v1/hongmao-v2-ai' || endpoint.username || endpoint.password ||
       endpoint.search || endpoint.hash ||
       (config.publishableKey && !/^sb_publishable_[\w-]+$/.test(config.publishableKey))) {
-    throw new AiServiceError('UNAVAILABLE', 'Gemini 端點必須使用已核准的 Supabase Edge Function。');
+    throw new AiServiceError('UNAVAILABLE', 'Gemini 端點必須使用已核准的 Supabase Edge Function。', undefined,
+      'AI 分析服務尚未完成設定，請聯絡系統管理員。');
   }
   // This callback must be sourced from the real Auth session. The proxy
   // independently verifies the token and role; exhibit roles grant no access.

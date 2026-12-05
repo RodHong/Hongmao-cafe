@@ -133,9 +133,10 @@
           <h3>營運差異</h3>
           <div class="scenario-metrics" id="scenario-metrics"></div>
           <button class="logout" id="scenario-reset" type="button">一鍵重置本情境</button>
+          <p class="muted" id="scenario-handoff-help">將目前營運資料交給 AI 駕駛艙。確認並採用資料後，再按「開始 AI 分析」。</p>
           <div class="ai-actions">
-            <button class="logout" data-snapshot-send="scenario" type="button">交由 Gemini 智慧分析</button>
-            <button class="logout" data-snapshot-export="scenario" type="button">匯出 AI 營運快照</button>
+            <button class="logout" data-snapshot-send="scenario" type="button" aria-describedby="scenario-handoff-help">一鍵交接給 AI</button>
+            <button class="logout" data-snapshot-export="scenario" type="button">下載營運資料</button>
             <p class="data-status" data-snapshot-export-status role="status" hidden></p>
           </div>
           <p class="data-status" id="scenario-status" role="status" hidden></p>
@@ -220,7 +221,7 @@
               <span class="mode">測試模式</span>
             </div>
             <div class="panel ai-panel">
-              <p class="muted" id="ai-connection">AI 服務尚未連線。試跑會使用當下的本機展示快照與規則式測試回應。</p>
+              <p class="muted" id="ai-connection">AI 服務尚未連線。你仍可用目前的展示資料體驗本機規則式分析。</p>
               <dl class="ai-metadata">
                 <div><dt>資料來源</dt><dd id="ai-source">本機展示資料</dd></div>
                 <div><dt>分析日期</dt><dd id="ai-date">—</dd></div>
@@ -230,10 +231,11 @@
                 <summary>來源狀態與缺少資料</summary>
                 <ul id="ai-sources"></ul>
               </details>
+              <p class="muted" id="manager-handoff-help">將目前營運資料交給 AI 駕駛艙。確認並採用資料後，再按「開始 AI 分析」。</p>
               <div class="ai-actions">
                 <button class="primary ai-run" id="ai-run" type="button">產生最新營運分析</button>
-                <button class="logout" data-snapshot-send="manager" type="button">交由 Gemini 智慧分析</button>
-                <button class="logout" data-snapshot-export="manager" type="button">匯出 AI 營運快照</button>
+                <button class="logout" data-snapshot-send="manager" type="button" aria-describedby="manager-handoff-help">一鍵交接給 AI</button>
+                <button class="logout" data-snapshot-export="manager" type="button">下載營運資料</button>
                 <p class="data-status" data-snapshot-export-status role="status" hidden></p>
                 <button class="logout" id="ai-retry" type="button" hidden>重新分析</button>
               </div>
@@ -245,7 +247,8 @@
               </section>
             </div>
             <section class="panel ai-panel ai-questions" aria-labelledby="ai-qa-title">
-              <div class="section-heading"><h3 id="ai-qa-title">營運問答</h3><span class="tag">測試回應</span></div>
+              <div class="section-heading"><h3 id="ai-qa-title">AI 營運問答</h3><span class="tag">AI 示範模式</span></div>
+              <p class="muted">使用虛構展示資料。AI 只提供建議，營運操作仍須由人員執行。</p>
               <div id="ai-prompts" class="ai-prompts"></div>
               <form id="ai-question-form">
                 <label for="ai-question">自訂營運問題</label>
@@ -328,7 +331,7 @@
         <a class="logout" href="https://hongmao-ai-cockpit.pages.dev/" target="_blank" rel="noopener noreferrer">獨立開啟駕駛艙</a>
         <button class="logout" type="button" id="workbench-drawer-close" autofocus>關閉側欄</button>
       </div>
-      <p class="muted">主持人可在駕駛艙登入或登出。若側欄無法載入，可獨立開啟並手動匯入 JSON。</p>
+      <p class="muted">主持人可在駕駛艙登入或登出。若側欄無法開啟，可另開駕駛艙，再使用「載入營運資料」。</p>
       <details class="drawer-alerts"><summary>重要異常 <span id="workbench-drawer-alert-count"></span></summary>
         <ul id="workbench-drawer-alerts"></ul><button class="logout" type="button" id="workbench-drawer-tasks">查看智慧任務</button>
       </details>

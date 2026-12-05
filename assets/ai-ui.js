@@ -49,7 +49,7 @@ function setAiGeminiTestSession(getAccessToken, config = aiConfig) {
   aiGeminiClient = config.endpoint && typeof getAccessToken === 'function'
     ? createGeminiTestClient(getAccessToken, config) : null;
   aiConnection.textContent = aiGeminiClient
-    ? 'Gemini 真實模型測試入口已設定；只送出虛構展示快照，權限由服務端驗證。'
+    ? 'Gemini 真實模型測試入口已設定；只送出虛構展示資料，權限由服務端驗證。'
     : aiDisconnected;
   if (aiIsCockpit || !managerPanel.hidden) refreshAiMetadata();
   aiShowBusy(false);
@@ -135,6 +135,10 @@ function refreshAiMetadata() {
   }
 }
 
+function aiCustomerText(value) {
+  return value.replace(/展示快照/g, '展示資料').replace(/(?:營運)?快照/g, '營運資料');
+}
+
 function renderAiHistory(updatedAt, sourceAvailable = true) {
   aiResults.replaceChildren();
   if (!aiLastAnalysis) {
@@ -146,7 +150,7 @@ function renderAiHistory(updatedAt, sourceAvailable = true) {
     : updatedAt !== previousUpdate ? ' · 來源已變更，請重新分析' : '';
   const gemini = aiLastAnalysis.mode === 'gemini-test';
   aiHistoryTime.textContent = (gemini ? 'Gemini 真實模型測試回應 · 展示資料 ' : '測試回應（本機規則式） ') + aiFormatTime(result.generatedAt) +
-    '（台北） · 快照擷取 ' + aiFormatTime(capturedAt) + freshness;
+    '（台北） · 資料整理時間 ' + aiFormatTime(capturedAt) + freshness;
   const sections = [
     ['營運摘要', [result.summary]],
     ...Object.entries(aiSectionNames).map(([area, label]) =>
@@ -162,7 +166,7 @@ function renderAiHistory(updatedAt, sourceAvailable = true) {
     section.append(element('h4', name));
     if (items.length) {
       const list = element('ul');
-      for (const item of items) list.append(element('li', item));
+      for (const item of items) list.append(element('li', aiCustomerText(item)));
       section.append(list);
     } else {
       section.append(element('p', '此回應未列出項目。', 'muted'));
@@ -188,7 +192,7 @@ async function executeAi(operation) {
   aiActiveRequest = new AbortController();
   const signal = aiActiveRequest.signal;
   aiShowBusy(true);
-  localStatus(status, isQuestion ? '正在取得測試問答…' : '正在產生測試分析…');
+  localStatus(status, isQuestion ? '正在等待 AI 回應…' : '正在產生測試分析…');
   try {
     const snapshot = aiIsCockpit ? cockpitHandoff.readSummary() : aiSnapshotProvider.readSummary();
     const bytes = crypto.getRandomValues(new Uint8Array(16));
@@ -216,13 +220,15 @@ async function executeAi(operation) {
     if (currentSession !== aiSession) return;
     if (aiIsCockpit) aiConnection.textContent = 'Gemini 真實模型測試已連線 · 僅使用虛構展示資料。';
     if (isQuestion) {
-      aiAnswer.textContent = gemini ? 'Gemini 測試建議（待核對）｜' + result.answer : result.answer;
+      const answerLabel = gemini ? 'AI 建議（請核對）' : 'AI 建議（展示資料）';
+      aiAnswer.textContent = answerLabel + '｜' + aiCustomerText(result.answer);
       if (gemini) {
-        aiAnswerMetrics.textContent = '程式核對資料｜' + result.findings.map(item => item.text).join(' ');
+        aiAnswerMetrics.textContent = '程式核對資料｜' + result.findings.map(item => aiCustomerText(item.text)).join(' ');
         aiAnswerMetrics.hidden = false;
       }
       aiAnswer.hidden = false;
-      localStatus(status, usedFallback ? fallbackNotice : gemini ? '已顯示 Gemini 真實模型測試回應。' : '已顯示規則式測試回應。');
+      const answerStatus = gemini ? '已完成 AI 問答' : '已顯示 AI 示範回應';
+      localStatus(status, usedFallback ? answerStatus + '。' + fallbackNotice : answerStatus);
     } else {
       aiLastAnalysis = { requestId, capturedAt: snapshot.capturedAt, updatedAt: snapshot.sourceUpdatedAt, result, mode };
       let saved = true;
@@ -245,11 +251,12 @@ async function executeAi(operation) {
       return;
     }
     const handoffError = aiIsCockpit && error instanceof snapshotHandoff.HandoffError;
-    const message = error instanceof AiServiceError || handoffError ? error.message : '無法產生本機快照，請檢查展示資料。';
+    const message = error instanceof AiServiceError || handoffError
+      ? error.publicMessage ?? error.message : '無法準備本機營運資料，請檢查展示資料。';
     if (aiIsCockpit && !handoffError) {
       aiConnection.textContent = error?.code === 'DISABLED' ? '服務未啟用' : '分析失敗 · 請查看下方訊息';
     }
-    localStatus(status, message + (!isQuestion && aiLastAnalysis ? ' 仍顯示上次成功的紀錄。' : ''), true);
+    localStatus(status, aiCustomerText(message) + (!isQuestion && aiLastAnalysis ? ' 仍顯示上次成功的紀錄。' : ''), true);
   } finally {
     if (currentSession === aiSession) {
       aiActiveRequest = null;
