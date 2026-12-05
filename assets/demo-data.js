@@ -84,8 +84,8 @@ const demoStorage = {
     if (scenarioContext && scenarioId !== scenarioContext.id) throw new Error('情境資料已變更，請重新開始。');
     return { data: records, updatedAt: typeof updatedAt === 'string' && Number.isFinite(Date.parse(updatedAt)) ? updatedAt : null };
   },
-  write(data) {
-    const records = { ...data, updatedAt: new Date().toISOString() };
+  write(data, updatedAt = new Date().toISOString()) {
+    const records = { ...data, updatedAt };
     if (scenarioContext) sessionStorage.setItem(scenarioKey, JSON.stringify({ ...records, scenarioId: scenarioContext.id }));
     else localStorage.setItem(demoKey, JSON.stringify(records));
   }
@@ -111,17 +111,17 @@ const demoStore = {
     scenarioContext = null;
     window.dispatchEvent(new Event(demoResetEvent));
   },
-  async update(change) {
+  async update(change, { preserveUpdatedAt = false } = {}) {
     const context = scenarioContext;
     const apply = () => {
       if (context !== scenarioContext) throw new Error('此情境已結束。');
-      const data = demoStorage.read().data;
-      change(data);
-      demoStorage.write(data);
+      const { data, updatedAt } = demoStorage.read();
+      if (change(data) === false) return false;
+      demoStorage.write(data, preserveUpdatedAt ? updatedAt : undefined);
+      return true;
     };
-    if (!context && navigator.locks) await navigator.locks.request(demoKey, apply);
-    else apply();
-    window.dispatchEvent(new Event(demoEvent));
+    const saved = !context && navigator.locks ? await navigator.locks.request(demoKey, apply) : apply();
+    if (saved) window.dispatchEvent(new Event(demoEvent));
   },
   async reset() {
     const context = scenarioContext;

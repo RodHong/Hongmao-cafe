@@ -93,6 +93,7 @@ function endDemo() {
   clearAiSession();
   renderPartnerSystems(managerPanel, null);
   account = null;
+  clearSmartTaskCenter();
   exhibitionSession = false;
   closeMobileNav();
   workspace.hidden = true;
@@ -336,9 +337,11 @@ function refreshDemo() {
     }
     if (!managerPanel.hidden) renderChart();
     renderScenario(data);
+    refreshSmartTaskCenter(data);
     localStatus(dataStatus, '');
   } catch (error) {
     demoWeek = [];
+    clearSmartTaskCenter();
     for (const id of ['pending-orders', 'pending-messages', 'stock-alerts', 'task-count']) {
       document.getElementById(id).textContent = '—';
     }

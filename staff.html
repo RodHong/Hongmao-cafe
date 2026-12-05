@@ -6,6 +6,7 @@
   <meta http-equiv="Content-Security-Policy" content="connect-src 'none'; frame-src 'self'; form-action 'none'; object-src 'none'">
   <title>烘貓咖啡｜員工平台</title>
   <link rel="stylesheet" href="./assets/staff.css">
+  <link rel="stylesheet" href="./assets/smart-tasks.css">
   <script src="./assets/demo-data.js" defer></script>
   <script src="./assets/demo-scenarios.js" defer></script>
   <script src="./assets/demo-operations.js" defer></script>
@@ -14,6 +15,8 @@
   <script src="./assets/ai-service.js" defer></script>
   <script src="./assets/ai-ui.js" defer></script>
   <script src="./assets/scenario-workbench.js" defer></script>
+  <script src="./assets/smart-tasks.js" defer></script>
+  <script src="./assets/smart-task-center.js" defer></script>
   <script src="./assets/staff.js" defer></script>
 </head>
 <body>
@@ -45,6 +48,7 @@
       <button class="mobile-nav-toggle" id="mobile-nav-toggle" type="button" aria-expanded="false" aria-controls="workspace-nav"><span aria-hidden="true">☰</span> 選單</button>
       <nav id="workspace-nav" aria-label="工作台區段">
         <a href="#overview"><span aria-hidden="true">▦</span>總覽</a>
+        <a href="#smart-tasks"><span aria-hidden="true">☷</span>智慧任務中心</a>
         <a href="#staff-tasks" data-nav="staff"><span aria-hidden="true">☷</span>今日待辦</a>
         <a href="#staff-tools" data-nav="staff"><span aria-hidden="true">⊞</span>日常作業</a>
         <a href="#staff-partners" data-nav="staff" hidden><span aria-hidden="true">↗</span>組員系統</a>
@@ -73,7 +77,10 @@
       <main id="overview">
         <div class="page-heading">
           <div><p class="eyebrow">門市營運 / 總覽</p><h1 id="view-title" tabindex="-1"></h1><p class="muted" id="view-description"></p></div>
-          <span class="date">12 月 4 日 · 展示日</span>
+          <div class="smart-page-actions">
+            <span class="date">12 月 4 日 · 展示日</span>
+            <a class="logout smart-jump" href="#smart-tasks">智慧任務 <span class="count" id="smart-open-count">0</span></a>
+          </div>
         </div>
 
         <p class="muted local-data-note">虛構展示資料僅儲存在此瀏覽器，沒有跨裝置同步。</p>
@@ -224,6 +231,34 @@
             <ul class="partner-grid"></ul>
           </section>
         </div>
+        <section class="module-section smart-center" id="smart-tasks" aria-labelledby="smart-title">
+          <div class="section-heading">
+            <div><h2 id="smart-title">智慧任務中心</h2>
+              <p class="muted">自動偵測展示資料異常，與店員及店長共用處理進度。</p></div>
+            <span class="tag">本機展示</span>
+          </div>
+          <div class="panel smart-board">
+            <div class="smart-toolbar">
+              <div class="smart-totals" aria-label="任務狀態統計">
+                <span id="smart-pending-count"></span><span id="smart-working-count"></span><span id="smart-completed-count"></span>
+              </div>
+              <label for="smart-filter">顯示
+                <select id="smart-filter">
+                  <option value="open">未完成</option>
+                  <option value="pending">待處理</option>
+                  <option value="working">處理中</option>
+                  <option value="completed">已完成</option>
+                  <option value="all">全部任務</option>
+                </select>
+              </label>
+            </div>
+            <p class="muted smart-rule-note" id="smart-analysis-note">優先級、異常原因和建議行動依固定規則產生。店長可另用 AI 營運分析核對原因、優先順序與改善策略。</p>
+            <p id="smart-task-feedback" class="data-status" role="status" hidden></p>
+            <ul id="smart-task-list" class="smart-task-list"></ul>
+            <p id="smart-empty" class="muted" hidden>目前沒有符合篩選的任務。</p>
+            <a class="ai-brief-link" id="smart-to-ai" href="#manager-analysis" hidden>查看 AI 營運分析 →</a>
+          </div>
+        </section>
       </main>
     </div>
   </div>
