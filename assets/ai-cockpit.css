@@ -46,3 +46,12 @@
 @media (prefers-reduced-motion: reduce) {
   .cockpit-progress span { animation: none; }
 }
+
+.cockpit-handoff { margin-top: 24px; display: grid; gap: 10px; }
+.cockpit-handoff .section-heading { flex-wrap: wrap; margin: 0; }
+.cockpit-handoff #handoff-mode { font-weight: 700; color: var(--green); }
+#handoff-preview { border-top: 1px solid var(--line); padding-top: 12px; }
+#handoff-preview p { margin-top: 8px; }
+.cockpit-handoff .ai-actions { margin: 0; }
+.cockpit-handoff .ai-actions:not(:has(> button:not([hidden]))) { display: none; }
+.cockpit-handoff .primary { width: auto; }

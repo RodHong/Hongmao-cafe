@@ -15,6 +15,13 @@
 4. 保持 `HONGMAO_V2_AI_ENABLED=false`，另獲批准時由 PO 將**唯一核定 origin**加入 V2 Edge CORS，核對 V2 專用帳號與既有 allowlist。使用一般 V2 測試帳號與店長帳號先驗證 Auth、記憶體會話、未啟用 503、登出與重整。服務停用時會先回 503，因此店長與非店長的真實 Edge 判定只能在另獲批准的驗收窗口重測。
 5. 如 PO 核准進一步的端對端驗收，才按部署手冊開啟隔離測試 Webhook 及 V2，驗證授權店長成功、一般帳號 403、失效 401。核對成功結果仍標示虛構展示資料、來源狀態、缺失與人工核對提醒。結束時先恢復 AI 停用並登出測試會話。C.3h 的遠端併發、限流與撤銷複驗維持在 T08。
 
+## T07-G.2 手動快照交接
+
+- 執行 `node scripts/build-n8n-validator.mjs --check` 確認瀏覽器驗證器與現有 Schema v1 一致。靜態包包含快照契約、檔案驗證與匯入控制器，沿用現有 Auth、CSP、CORS 及 Edge 設定。
+- 部署前在 AI 停用下走一次 [展示操作手冊](EXHIBITION_RUNBOOK.md) 的匯入流程。外層固定格式為 `hongmao-exhibition-snapshot`、`schemaVersion: 1`、`dataVersion: v2-demo-data-v1`、固定來源欄位及原始快照。瀏覽器允許結構有效的展示補貨明細；實際上游允許與否依照現有 Edge 及 n8n 的補貨政策。
+- 只把原始 `snapshot` 放入分析或問答請求。主持人須確認檔案來源、時間及摘要，因 JSON 檔未經簽章。送出前再次檢查 30 分鐘有效期。重置匯入快照會清除分析與問答並維持登入。
+- 獨立駕駛艙與展示站的重置各自生效，匯出檔留在裝置。提供 `exhibitionHome` 前先核對網址，未設定時使用安全預設。
+
 ## PM 遠端驗收結案
 
 PM 確認部署版本為 `671cb95197c829f2e730a0e485f3181dd3216646`，使用獨立 Cloudflare Pages origin。安全標頭、設定檔 `no-store`、新舊 CORS 來源隔離的 204／503／403 均通過。主持人登入、AI 停用提示及維持無模擬替代、網頁 Gemini 分析與庫存問答、登出後會話及結果清除均驗收通過。分析由快照擷取至生成結果約 12 秒。PO 已恢復 `HONGMAO_V2_AI_ENABLED=false`。[正式展示入口](https://hongmao-ai-cockpit.pages.dev)

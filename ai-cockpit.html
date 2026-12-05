@@ -11,7 +11,10 @@
   <script src="./assets/demo-data.js" defer></script>
   <script src="./assets/demo-operations.js" defer></script>
   <script src="./assets/ai-snapshot.js" defer></script>
+  <script src="./assets/ai-snapshot-contract.js" defer></script>
+  <script src="./assets/ai-snapshot-handoff.js" defer></script>
   <script src="./assets/ai-service.js" defer></script>
+  <script src="./assets/ai-snapshot-import.js" defer></script>
   <script src="./assets/ai-ui.js" defer></script>
   <script src="./assets/ai-cockpit.js" defer></script>
 </head>
@@ -52,6 +55,25 @@
       <p id="cockpit-login-status" class="data-status" role="status" hidden></p>
     </section>
     <div id="cockpit-workspace" hidden>
+      <section class="panel cockpit-handoff" aria-labelledby="handoff-title">
+        <div class="section-heading"><h2 id="handoff-title">營運快照來源</h2><span class="tag">虛構展示資料</span></div>
+        <p id="handoff-mode" role="status">目前使用駕駛艙本機展示資料。</p>
+        <p class="muted" id="handoff-help">可匯入 30 分鐘內的展示 JSON（上限 32 KiB）。核對來源與摘要後，再選擇分析或問答。</p>
+        <div>
+          <button class="logout" type="button" id="handoff-select" aria-describedby="handoff-help">匯入 AI 營運快照</button>
+          <input type="file" id="handoff-file" accept=".json,application/json" hidden>
+        </div>
+        <p class="data-status" id="handoff-status" role="status" hidden></p>
+        <div id="handoff-preview" hidden>
+          <dl class="ai-metadata" id="handoff-metadata"></dl>
+          <p id="handoff-summary"></p>
+          <p class="muted" id="handoff-replenishments" hidden>快照含展示補貨申請。Gemini 是否接受依服務端設定。</p>
+        </div>
+        <div class="ai-actions">
+          <button class="primary" type="button" id="handoff-accept" hidden>採用匯入快照</button>
+          <button class="logout" type="button" id="handoff-reset" hidden>清除匯入並使用駕駛艙資料</button>
+        </div>
+      </section>
           <section class="module-section ai-workspace" id="manager-analysis" aria-labelledby="ai-title">
             <div class="section-heading manager-heading">
               <h2 id="ai-title">AI 智慧營運分析</h2>

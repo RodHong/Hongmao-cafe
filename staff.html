@@ -12,12 +12,15 @@
   <script src="./assets/demo-operations.js" defer></script>
   <script src="./assets/partner-systems.js" defer></script>
   <script src="./assets/ai-snapshot.js" defer></script>
+  <script src="./assets/ai-snapshot-contract.js" defer></script>
+  <script src="./assets/ai-snapshot-handoff.js" defer></script>
   <script src="./assets/ai-service.js" defer></script>
   <script src="./assets/ai-ui.js" defer></script>
   <script src="./assets/scenario-workbench.js" defer></script>
   <script src="./assets/smart-tasks.js" defer></script>
   <script src="./assets/smart-task-center.js" defer></script>
   <script src="./assets/staff.js" defer></script>
+  <script src="./assets/ai-snapshot-export.js" defer></script>
 </head>
 <body>
   <main class="login" id="login">
@@ -102,6 +105,10 @@
           <h3>營運差異</h3>
           <div class="scenario-metrics" id="scenario-metrics"></div>
           <button class="logout" id="scenario-reset" type="button">一鍵重置本情境</button>
+          <div class="ai-actions">
+            <button class="logout" data-snapshot-export="scenario" type="button">匯出 AI 營運快照</button>
+            <p class="data-status" data-snapshot-export-status role="status" hidden></p>
+          </div>
           <p class="data-status" id="scenario-status" role="status" hidden></p>
         </section>
         <div id="staff-panel" hidden>
@@ -196,6 +203,8 @@
               </details>
               <div class="ai-actions">
                 <button class="primary ai-run" id="ai-run" type="button">產生最新營運分析</button>
+                <button class="logout" data-snapshot-export="manager" type="button">匯出 AI 營運快照</button>
+                <p class="data-status" data-snapshot-export-status role="status" hidden></p>
                 <button class="logout" id="ai-retry" type="button" hidden>重新分析</button>
               </div>
               <p id="ai-status" class="data-status" role="status"></p>

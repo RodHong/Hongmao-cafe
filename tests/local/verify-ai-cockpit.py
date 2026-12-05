@@ -2,6 +2,7 @@ import argparse
 import json
 import mimetypes
 import re
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 from playwright.sync_api import Error, expect, sync_playwright
@@ -13,6 +14,7 @@ root = Path(__file__).resolve().parents[2]
 example_blocks = re.findall(r"```json\r?\n([\s\S]*?)\r?\n```", (root / "AI_API.md").read_text())
 reply = json.loads(example_blocks[1])
 host = "https://cockpit.example.test"
+exhibition_host = "https://exhibition.example.test"
 project = "https://fmaucoicgolaiwojdiiz.supabase.co"
 jwt = "mock.jwt.fixture"
 cors = {
@@ -29,6 +31,26 @@ def sign_in(page):
     expect(page.locator("#cockpit-workspace")).to_be_visible()
 
 
+def download_snapshot(page, source):
+    with page.expect_download() as download:
+        page.locator(f'[data-snapshot-export="{source}"]').click()
+    return json.loads(download.value.path().read_bytes())
+
+
+def upload_snapshot(page, value):
+    page.locator("#handoff-file").set_input_files({
+        "name": "snapshot.json", "mimeType": "application/json",
+        "buffer": value if isinstance(value, bytes) else json.dumps(value, ensure_ascii=False).encode("utf-8"),
+    })
+
+
+def capture_handoff(page, width):
+    if args.screenshots:
+        # Keep the heading and imported-data review in a single viewport-width capture.
+        page.locator(".cockpit-handoff").screenshot(
+            path=args.screenshots / f"snapshot-import-{width}.png", animations="disabled")
+
+
 def capture(page, name):
     if args.screenshots:
         args.screenshots.mkdir(parents=True, exist_ok=True)
@@ -43,14 +65,16 @@ with sync_playwright() as playwright:
         calls = {"auth": 0, "edge": 0, "signout": 0}
         result_mode = "success"
         held = []
+        sent_snapshots = []
         errors = []
         page.on("pageerror", lambda error: errors.append(str(error)))
 
         def route_request(route):
             request = route.request
             url = request.url
-            if url.startswith(host + "/") and request.method == "GET":
-                path = url[len(host) + 1:].split("?", 1)[0]
+
+            if url.startswith((host + "/", exhibition_host + "/")) and request.method == "GET":
+                path = url.split("/", 3)[3].split("?", 1)[0]
                 if path == "assets/ai-cockpit-config.js" and result_mode != "unconfigured":
                     route.fulfill(content_type="text/javascript", body=
                         f"const cockpitDeployment={{origin:'{host}',publishableKey:'sb_publishable_fixture_only'}};")
@@ -82,8 +106,7 @@ with sync_playwright() as playwright:
                 calls["edge"] += 1
                 payload = request.post_data_json
                 assert payload["snapshot"]["source"] == "local-demo"
-                assert payload["snapshot"]["sourceUpdatedAt"] is None
-                assert len(payload["snapshot"]["missingData"]) == 6
+                sent_snapshots.append(payload["snapshot"])
                 assert re.fullmatch("[a-f0-9]{32}", payload["requestId"]) and set(payload["requestId"]) != {"0"}
                 if result_mode in ["pending", "timeout"]:
                     held.append((route, payload))
@@ -142,6 +165,116 @@ with sync_playwright() as playwright:
         page.get_by_role("button", name="目前庫存有哪些風險？", exact=True).click()
         expect(page.locator("#ai-answer")).to_contain_text("Gemini 問答替身結果")
         assert page.evaluate("localStorage.length === 0 && sessionStorage.length === 0")
+
+        exhibit = browser.new_page(viewport={"width": w, "height": h})
+        exhibit.route("**/*", route_request)
+        exhibit.goto(exhibition_host + "/staff.html?experience=staff&scenario=staffing")
+        staffing = download_snapshot(exhibit, "scenario")
+        assert staffing["source"] == {"view": "staff", "scenario": "staffing"}
+        assert staffing["snapshot"]["workforce"]["absentCount"] == 2
+        assert any(slot["gap"] > 0 for slot in staffing["snapshot"]["workforce"]["slots"])
+        assert exhibit.evaluate("document.documentElement.scrollWidth === innerWidth")
+        exhibit.goto(exhibition_host + "/staff.html?experience=manager&scenario=inventory")
+        inventory = download_snapshot(exhibit, "scenario")
+        assert inventory["source"] == {"view": "manager", "scenario": "inventory"}
+        assert inventory["snapshot"]["inventory"]["alertCount"] > 0
+        assert any(row["status"] == "缺料" for row in inventory["snapshot"]["inventory"]["items"])
+        if args.screenshots and w in (1440, 390):
+            exhibit.locator("#scenario-panel").screenshot(
+                path=args.screenshots / f"snapshot-export-{w}.png", animations="disabled")
+
+        exhibit.goto(exhibition_host + "/staff.html?experience=manager")
+        before = download_snapshot(exhibit, "manager")
+        exhibit.goto(exhibition_host + "/staff.html?experience=staff")
+        expect(exhibit.locator('[data-snapshot-export="manager"]')).to_be_hidden()
+        exhibit.locator('#staff-tools [data-module="orders"]').click()
+        row = exhibit.locator('[data-record="O-1204-01"]')
+        row.locator("summary").click()
+        row.get_by_role("button", name="確認訂單", exact=True).click()
+        row.get_by_role("button", name="完成取貨", exact=True).click()
+        expect(exhibit.locator("#operation-status")).to_contain_text("已取貨")
+        exhibit.goto(exhibition_host + "/staff.html?experience=manager")
+        after = download_snapshot(exhibit, "manager")
+        assert after["source"] == {"view": "manager", "scenario": None}
+        assert after["snapshot"]["sales"]["revenue"] > before["snapshot"]["sales"]["revenue"]
+        assert after["snapshot"]["sales"]["pickedUpCount"] == before["snapshot"]["sales"]["pickedUpCount"] + 1
+        assert after["snapshot"]["sourceUpdatedAt"]
+        assert after["snapshot"]["sales"]["orderCount"] == before["snapshot"]["sales"]["orderCount"]
+        exhibit.close()
+
+        previous_calls = calls["edge"]
+        invalid = {**staffing, "jwt": "fixture"}
+        stale = {**staffing, "snapshot": {**staffing["snapshot"],
+                 "sourceUpdatedAt": None,
+                 "capturedAt": (datetime.now(timezone.utc) - timedelta(minutes=31)).strftime("%Y-%m-%dT%H:%M:%SZ")}}
+        future = {**staffing, "snapshot": {**staffing["snapshot"],
+                  "capturedAt": (datetime.now(timezone.utc) + timedelta(minutes=2)).strftime("%Y-%m-%dT%H:%M:%SZ")}}
+        malformed_snapshot = json.loads(json.dumps(staffing))
+        malformed_snapshot["snapshot"]["inventory"]["items"][0]["product"] = "private fixture"
+        for bad, message in [
+            (b"x" * 32769, "32 KiB"), (b"\xff", "UTF-8 JSON"), (b"{", "UTF-8 JSON"),
+            (invalid, "Schema v1"), (malformed_snapshot, "Schema v1"),
+            (stale, "已超過 30 分鐘"), (future, "擷取時間超前"),
+        ]:
+            upload_snapshot(page, bad)
+            expect(page.locator("#handoff-status")).to_contain_text(message)
+            expect(page.locator("#handoff-preview")).to_be_hidden()
+            expect(page.locator("#ai-run")).to_be_disabled()
+            assert calls["edge"] == previous_calls
+        with page.expect_file_chooser() as chooser:
+            page.locator("#handoff-select").click()
+        assert chooser.value.element.get_attribute("id") == "handoff-file"
+        upload_snapshot(page, staffing)
+        assert page.evaluate("localStorage.length === 0 && sessionStorage.length === 0")
+        expect(page.locator("#handoff-metadata")).to_contain_text("尖峰時段突然缺少兩名員工")
+        expect(page.locator("#handoff-summary")).to_contain_text("缺勤 2 人")
+        expect(page.locator("#handoff-metadata")).to_contain_text("v2-demo-data-v1 · Schema v1")
+        expect(page.locator("#ai-run")).to_be_disabled()
+        expect(page.locator("#ai-ask")).to_be_disabled()
+        expect(page.locator("#ai-results")).to_be_empty()
+        expect(page.locator("#ai-answer")).to_be_hidden()
+        assert page.evaluate("document.documentElement.scrollWidth === innerWidth")
+        capture_handoff(page, w)
+        assert calls["edge"] == previous_calls
+        page.locator("#handoff-accept").click()
+        expect(page.locator("#ai-source")).to_contain_text("匯入快照 · 店員工作台")
+        assert calls["edge"] == previous_calls
+        page.locator("#ai-run").click()
+        expect(page.locator("#ai-history-time")).to_contain_text("Gemini 真實模型測試回應")
+        assert sent_snapshots[-1] == staffing["snapshot"]
+        assert calls["edge"] == previous_calls + 1
+        upload_snapshot(page, after)
+        expect(page.locator("#handoff-metadata")).to_contain_text("自由體驗")
+        page.locator("#handoff-accept").click()
+        page.get_by_role("button", name="目前庫存有哪些風險？", exact=True).click()
+        expect(page.locator("#ai-answer")).to_be_visible()
+        assert sent_snapshots[-1] == after["snapshot"]
+        if w == 1440:
+            page.evaluate("""() => {
+                const realNow = Date.now;
+                Date.now = () => realNow() + 31 * 60 * 1000;
+            }""")
+            page.locator("#ai-run").click()
+            expect(page.locator("#handoff-status")).to_contain_text("已超過 30 分鐘")
+            expect(page.locator("#ai-run")).to_be_disabled()
+            assert calls["edge"] == previous_calls + 2
+        page.locator("#handoff-reset").click()
+        expect(page.locator("#handoff-preview")).to_be_hidden()
+        expect(page.locator("#ai-results")).to_be_empty()
+        expect(page.locator("#ai-answer")).to_be_hidden()
+        expect(page.locator("#ai-source")).to_have_text("駕駛艙本機展示資料")
+        page.locator("#ai-run").click()
+        expect(page.locator("#ai-history-time")).to_contain_text("Gemini 真實模型測試回應")
+        assert sent_snapshots[-1]["sourceUpdatedAt"] is None
+        assert calls["edge"] == previous_calls + 3
+        if w == 390:
+            upload_snapshot(page, inventory)
+            expect(page.locator("#handoff-metadata")).to_contain_text("商品庫存不足")
+            page.locator("#handoff-accept").click()
+            page.locator("#ai-run").click()
+            expect(page.locator("#ai-history-time")).to_contain_text("Gemini 真實模型測試回應")
+            assert sent_snapshots[-1] == inventory["snapshot"]
+        print(f"{w}x{h}: scenario and manager exports, shared order data, invalid/aged/oversized import, explicit submission, reset and source isolation passed")
         if w == 1440:
             result_mode = "disabled"
             page.locator("#ai-run").click()
@@ -166,6 +299,8 @@ with sync_playwright() as playwright:
             except Error:
                 pass  # Fetch was already aborted by logout.
         expect(page.locator("#cockpit-workspace")).to_be_hidden()
+        expect(page.locator("#handoff-preview")).to_be_hidden()
+        expect(page.locator("#handoff-metadata")).to_be_empty()
         expect(page.locator("#ai-results")).to_be_empty()
         expect(page.locator("#cockpit-sign-in")).to_be_enabled()
         assert calls["signout"] == 1
@@ -175,6 +310,8 @@ with sync_playwright() as playwright:
         page.locator("#ai-run").click()
         expect(page.locator("#cockpit-login-status")).to_contain_text("沒有真實 AI 展示權限")
         expect(page.locator("#cockpit-workspace")).to_be_hidden()
+        expect(page.locator("#handoff-preview")).to_be_hidden()
+        expect(page.locator("#handoff-metadata")).to_be_empty()
         expect(page.locator("#ai-results")).to_be_empty()
         assert calls["signout"] == 2
 

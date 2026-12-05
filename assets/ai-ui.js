@@ -40,7 +40,7 @@ let aiGeminiClient = null;
 let aiActiveRequest = null;
 
 function aiCanRun() {
-  return aiIsCockpit ? Boolean(aiGeminiClient) : Boolean(account?.canManage) && !managerPanel.hidden;
+  return aiIsCockpit ? Boolean(aiGeminiClient) && cockpitHandoff.canRun : Boolean(account?.canManage) && !managerPanel.hidden;
 }
 
 // A real session is supplied only by the isolated cockpit controller.
@@ -49,7 +49,7 @@ function setAiGeminiTestSession(getAccessToken, config = aiConfig) {
   aiGeminiClient = config.endpoint && typeof getAccessToken === 'function'
     ? createGeminiTestClient(getAccessToken, config) : null;
   aiConnection.textContent = aiGeminiClient
-    ? 'Gemini 真實模型測試入口已設定；只送出本機展示快照，權限由服務端驗證。'
+    ? 'Gemini 真實模型測試入口已設定；只送出虛構展示快照，權限由服務端驗證。'
     : aiDisconnected;
   if (aiIsCockpit || !managerPanel.hidden) refreshAiMetadata();
   aiShowBusy(false);
@@ -84,17 +84,22 @@ function aiShowBusy(value) {
   document.querySelector('#ai-progress')?.toggleAttribute('hidden', !value);
   if (aiIsCockpit) document.querySelector('#manager-analysis').setAttribute('aria-busy', String(value));
   for (const control of [aiRunButton, aiRetryButton, aiAskButton, ...aiPromptList.children]) {
-    control.disabled = value || (aiIsCockpit && !aiGeminiClient);
+    control.disabled = value || (aiIsCockpit && !aiCanRun());
   }
 }
 
 function clearAiSession() {
-  aiSession++;
-  aiActiveRequest?.abort();
-  aiActiveRequest = null;
+  if (aiIsCockpit) cockpitHandoff.clear();
   aiGeminiClient = null;
   aiConnection.textContent = aiDisconnected;
   if (aiLastAnalysis?.mode === 'gemini-test') aiLastAnalysis = readAiHistory();
+  resetAiResults();
+}
+
+function resetAiResults() {
+  aiSession++;
+  aiActiveRequest?.abort();
+  aiActiveRequest = null;
   aiAnswerMetrics.hidden = true;
   if (aiIsCockpit) {
     aiLastAnalysis = null;
@@ -113,13 +118,14 @@ function clearAiSession() {
 function refreshAiMetadata() {
   const sourceList = document.querySelector('#ai-sources');
   try {
-    const snapshot = aiSnapshotProvider.readSummary();
-    document.querySelector('#ai-source').textContent = '本機展示資料 · 可用';
-    document.querySelector('#ai-date').textContent = snapshot.displayDate;
-    document.querySelector('#ai-updated').textContent = aiFormatTime(snapshot.sourceUpdatedAt);
-    sourceList.replaceChildren(...Object.values(aiSources).map(source =>
+    const imported = aiIsCockpit ? cockpitHandoff.preview() : null;
+    const snapshot = imported ?? (aiIsCockpit && !cockpitHandoff.canRun ? null : aiSnapshotProvider.readSummary());
+    document.querySelector('#ai-source').textContent = aiIsCockpit ? cockpitHandoff.source : '本機展示資料 · 可用';
+    document.querySelector('#ai-date').textContent = snapshot?.displayDate ?? '—';
+    document.querySelector('#ai-updated').textContent = aiFormatTime(snapshot?.sourceUpdatedAt);
+    sourceList.replaceChildren(...(snapshot ? Object.values(aiSources) : []).map(source =>
       element('li', source.label + ' · ' + (source.state === 'available' ? '可用' : '缺少資料'))));
-    renderAiHistory(snapshot.sourceUpdatedAt);
+    renderAiHistory(snapshot?.sourceUpdatedAt, Boolean(snapshot) && (!aiIsCockpit || cockpitHandoff.canRun));
   } catch {
     document.querySelector('#ai-source').textContent = '本機展示資料 · 讀取失敗';
     document.querySelector('#ai-date').textContent = '—';
@@ -184,7 +190,7 @@ async function executeAi(operation) {
   aiShowBusy(true);
   localStatus(status, isQuestion ? '正在取得測試問答…' : '正在產生測試分析…');
   try {
-    const snapshot = aiSnapshotProvider.readSummary();
+    const snapshot = aiIsCockpit ? cockpitHandoff.readSummary() : aiSnapshotProvider.readSummary();
     const bytes = crypto.getRandomValues(new Uint8Array(16));
     const requestId = Array.from(bytes, value => value.toString(16).padStart(2, '0')).join('');
     const request = { schemaVersion: 1, requestId, operation, question, snapshot };
@@ -238,8 +244,11 @@ async function executeAi(operation) {
       document.dispatchEvent(new CustomEvent('hongmao-cockpit-auth-rejected', { detail: error.httpStatus }));
       return;
     }
-    const message = error instanceof AiServiceError ? error.message : '無法產生本機快照，請檢查展示資料。';
-    if (aiIsCockpit) aiConnection.textContent = error?.code === 'DISABLED' ? '服務未啟用' : '分析失敗 · 請查看下方訊息';
+    const handoffError = aiIsCockpit && error instanceof snapshotHandoff.HandoffError;
+    const message = error instanceof AiServiceError || handoffError ? error.message : '無法產生本機快照，請檢查展示資料。';
+    if (aiIsCockpit && !handoffError) {
+      aiConnection.textContent = error?.code === 'DISABLED' ? '服務未啟用' : '分析失敗 · 請查看下方訊息';
+    }
     localStatus(status, message + (!isQuestion && aiLastAnalysis ? ' 仍顯示上次成功的紀錄。' : ''), true);
   } finally {
     if (currentSession === aiSession) {
