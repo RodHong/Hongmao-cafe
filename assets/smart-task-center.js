@@ -30,19 +30,18 @@ function renderSmartTaskRows(rows) {
   const role = currentSmartRole();
   if (!role) return;
   const activeButton = document.activeElement?.closest('[data-smart-id]');
-  const visible = rows.filter(row => smartTaskVisible(row, role));
+  const visible = rows.filter(row => smartTaskVisible(row, role)).sort((a, b) =>
+    smartPriorities[a.alert.priority] - smartPriorities[b.alert.priority] || b.createdAt.localeCompare(a.createdAt));
+  window.dispatchEvent(new CustomEvent('hongmao-visible-tasks', { detail: { rows: visible, role } }));
   const pending = visible.filter(row => row.status === 'pending').length;
   const working = visible.filter(row => row.status === 'working').length;
   document.querySelector('#smart-open-count').textContent = pending + working;
   document.querySelector('#smart-pending-count').textContent = '待處理 ' + pending;
   document.querySelector('#smart-working-count').textContent = '處理中 ' + working;
   document.querySelector('#smart-completed-count').textContent = '已完成 ' + (visible.length - pending - working);
-  document.querySelector('#smart-to-ai').hidden = role !== 'manager';
 
   const filtered = visible.filter(row => smartFilter.value === 'all' ||
     (smartFilter.value === 'open' ? row.status !== 'completed' : row.status === smartFilter.value));
-  filtered.sort((a, b) => smartPriorities[a.alert.priority] - smartPriorities[b.alert.priority] ||
-    b.createdAt.localeCompare(a.createdAt));
   document.querySelector('#smart-empty').hidden = Boolean(filtered.length);
   smartList.replaceChildren(...filtered.map(row => {
     const card = element('li', null, 'smart-task-card');
@@ -55,12 +54,12 @@ function renderSmartTaskRows(rows) {
     const state = smartTaskStates[row.status];
     const handled = row.handedOffAt ? ' · 已轉交店長' : '';
     const detail = row.resolvedAt ? ' · 資料顯示異常已解除' :
-      row.status === 'completed' ? ' · 異常仍存在' : '';
+      row.status === 'completed' && !row.manual ? ' · 異常仍存在' : '';
     const meta = element('p', owner + '負責 · ' + state + handled + detail, 'smart-card-meta');
     const time = element('p', '產生於 ' + smartTaskTime.format(new Date(row.createdAt)), 'muted smart-card-time');
     card.append(heading, meta, time,
       element('p', row.alert.reason, 'smart-card-reason'),
-      element('p', '規則建議：' + row.alert.suggestion, 'muted smart-card-suggestion'));
+      element('p', row.alert.suggestion, 'muted smart-card-suggestion'));
     const actions = smartTaskActions(row, role);
     if (actions.length) {
       const controls = element('div', null, 'smart-card-actions');
@@ -100,9 +99,28 @@ function clearSmartTaskCenter() {
   for (const id of ['smart-open-count', 'smart-pending-count', 'smart-working-count', 'smart-completed-count']) {
     document.getElementById(id).textContent = '—';
   }
-  document.querySelector('#smart-to-ai').hidden = true;
+  window.dispatchEvent(new CustomEvent('hongmao-visible-tasks', { detail: { rows: [], role: currentSmartRole() } }));
   document.querySelector('#smart-empty').hidden = false;
   localStatus(smartFeedback, '');
+}
+
+function openSmartTask(id) {
+  try {
+    const role = currentSmartRole();
+    const row = reconcileSmartTasks(demoStore.read()).rows.find(item => item.id === id);
+    if (!row || !smartTaskActions(row, role).length) throw new Error('此任務已結束或已轉交。');
+    if (row.manual) {
+      window.dispatchEvent(new CustomEvent('hongmao-open-assistant', { detail: { task: row } }));
+      return;
+    }
+    const name = row.alert.module;
+    const module = name === 'maintenance' ? management.service :
+      name === 'payroll' ? management.payroll :
+      name === 'stock' && role === 'manager' ? management.stock : modules[name];
+    openModule(module);
+  } catch (error) {
+    localStatus(smartFeedback, demoError(error), true);
+  }
 }
 
 smartFilter.addEventListener('change', () => {
@@ -121,17 +139,7 @@ smartList.addEventListener('click', async event => {
   const { smartAction: action, smartId: id } = button.dataset;
 
   if (action === 'open') {
-    try {
-      const row = reconcileSmartTasks(demoStore.read()).rows.find(item => item.id === id);
-      if (!row || !smartTaskActions(row, role).length) throw new Error('此任務已結束或已轉交。');
-      const name = row.alert.module;
-      const module = name === 'maintenance' ? management.service :
-        name === 'payroll' ? management.payroll :
-        name === 'stock' && role === 'manager' ? management.stock : modules[name];
-      openModule(module);
-    } catch (error) {
-      localStatus(smartFeedback, demoError(error), true);
-    }
+    openSmartTask(id);
     return;
   }
 

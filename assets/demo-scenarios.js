@@ -91,7 +91,7 @@ if (scenarioChoices) {
     card.append(title, context);
     for (const [role, label] of [['staff', '以店員開始'], ['manager', '以店長開始']]) {
       const link = document.createElement('a');
-      link.href = './staff.html?experience=' + role + '&scenario=' + id;
+      link.href = './workbench.html?experience=' + role + '&scenario=' + id + '#scenarios';
       link.className = role === 'manager' ? 'primary experience-link' : 'logout scenario-entry';
       link.textContent = label;
       link.setAttribute('aria-label', scenario.title + '｜' + label);

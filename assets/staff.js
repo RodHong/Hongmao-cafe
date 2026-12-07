@@ -16,26 +16,16 @@ const views = {
   }
 };
 
-const login = document.querySelector('#login');
-const loginForm = document.querySelector('#login-form');
 const workspace = document.querySelector('#workspace');
-const switcher = document.querySelector('#switcher');
 const viewTitle = document.querySelector('#view-title');
 const viewDescription = document.querySelector('#view-description');
-const viewButtons = switcher.querySelectorAll('[data-view]');
+const viewButtons = document.querySelectorAll('#switcher [data-view]');
 const navLinks = document.querySelectorAll('[data-nav]');
 const staffPanel = document.querySelector('#staff-panel');
 const managerPanel = document.querySelector('#manager-panel');
-
-const exhibitionRolePicker = document.querySelector('#exhibition-role-picker');
-const exhibitionReturn = document.querySelector('#exhibition-return');
-const logout = document.querySelector('#logout');
-let account = null;
-let exhibitionSession = false;
+let account;
 
 function showView(view) {
-  if (!account || (view === 'manager' && !account.canManage)) return;
-
   closeMobileNav();
   viewTitle.textContent = views[view].title;
   viewDescription.textContent = views[view].description;
@@ -43,105 +33,33 @@ function showView(view) {
   managerPanel.hidden = view !== 'manager';
   renderPartnerSystems(staffPanel, view === 'staff' ? view : null);
   renderPartnerSystems(managerPanel, view === 'manager' ? view : null);
-
-  for (const link of navLinks) {
-    link.hidden = link.dataset.nav !== view;
-  }
-  for (const button of viewButtons) {
-    button.setAttribute('aria-pressed', String(button.dataset.view === view));
-  }
-
+  for (const link of navLinks) link.hidden = link.dataset.nav !== view;
+  for (const button of viewButtons) button.setAttribute('aria-pressed', String(button.dataset.view === view));
   refreshDemo();
   window.dispatchEvent(new Event('hongmao-view-change'));
-  if (document.documentElement.dataset.workbench !== 'spa') viewTitle.focus({ preventScroll: true });
-  window.scrollTo(0, 0);
 }
 
-function startDemo(role, fromExhibition = false) {
-  if (!Object.hasOwn(accounts, role)) return;
-
-  exhibitionSession = fromExhibition;
+function selectWorkView(role) {
   account = accounts[role];
   document.querySelector('#account-name').textContent = account.name;
-  document.querySelector('#account-role').textContent = account.role + (exhibitionSession ? '體驗身分' : '展示帳號');
+  document.querySelector('#account-role').textContent = account.role + '工作介面';
   document.querySelector('#avatar').textContent = account.name[0];
-  document.querySelector('#workspace-mode').textContent = exhibitionSession ? '展覽體驗' : '展示模式';
-  exhibitionReturn.hidden = !exhibitionSession;
-  exhibitionRolePicker.hidden = !exhibitionSession;
-  exhibitionRolePicker.open = false;
-  for (const button of exhibitionRolePicker.querySelectorAll('[data-exhibition-role]')) {
-    button.disabled = button.dataset.exhibitionRole === role;
-  }
-  logout.textContent = demoStore.scenario() ? '結束情境' : exhibitionSession ? '結束體驗' : '登出';
-  switcher.hidden = !account.canManage;
-  login.hidden = true;
   workspace.hidden = false;
-  showView(account.canManage ? 'manager' : 'staff');
+  showView(role);
 }
-
-loginForm.addEventListener('submit', event => {
-  event.preventDefault();
-  startDemo(new FormData(loginForm).get('role'), Boolean(demoStore.scenario()));
-});
 
 for (const button of viewButtons) {
   button.addEventListener('click', () => {
-    if (document.documentElement.dataset.workbench === 'spa') {
-      location.hash = button.dataset.view === 'manager' ? 'manager-trend' : 'staff-tasks';
-    } else {
-      showView(button.dataset.view);
-    }
+    const params = new URLSearchParams(location.search);
+    params.set('experience', button.dataset.view);
+    const hash = location.hash === '#scenarios' ? '#scenarios' : '#overview';
+    history.replaceState(null, '', location.pathname + '?' + params + hash);
+    if (moduleDialog.open) moduleDialog.close();
+    selectWorkView(button.dataset.view);
+    viewTitle.focus({ preventScroll: true });
+    window.scrollTo(0, 0);
   });
 }
-
-exhibitionRolePicker.addEventListener('click', event => {
-  const button = event.target.closest('[data-exhibition-role]');
-  if (!button || !exhibitionSession || !account || button.disabled) return;
-  if (moduleDialog.open) moduleDialog.close();
-  clearAiSession();
-  if (document.documentElement.dataset.workbench === 'spa') {
-    history.replaceState(null, '', location.pathname + location.search + '#overview');
-  }
-  startDemo(button.dataset.exhibitionRole, true);
-});
-
-function endDemo() {
-  const returnToExhibition = exhibitionSession;
-  try {
-    demoStore.exitScenario();
-  } catch (error) {
-    localStatus(scenarioStatus, demoError(error), true);
-    return;
-  }
-  if (moduleDialog.open) moduleDialog.close();
-  clearAiSession();
-  renderPartnerSystems(managerPanel, null);
-  account = null;
-  clearSmartTaskCenter();
-  exhibitionSession = false;
-  closeMobileNav();
-  workspace.hidden = true;
-  login.hidden = false;
-  loginForm.reset();
-  activeSeries = 'revenue';
-  activeDay = demoDates.length - 1;
-  history.replaceState(null, '', location.pathname + location.search);
-  if (document.documentElement.dataset.workbench === 'spa') {
-    window.dispatchEvent(new Event('hongmao-workbench-exit'));
-    return;
-  }
-  if (returnToExhibition) {
-    location.replace(exhibitionReturn.href);
-    return;
-  }
-  document.querySelector('#login-title').focus();
-}
-
-logout.addEventListener('click', endDemo);
-exhibitionReturn.addEventListener('click', event => {
-  event.preventDefault();
-  endDemo();
-});
 
 const modules = {
   orders: { title: '訂單處理', type: 'orders' },
@@ -358,8 +276,10 @@ function renderChart() {
 
 function refreshDemo() {
   if (!account) return;
+  let display;
   try {
-    const data = demoStore.read();
+    const current = demoStore.readWithMetadata();
+    const { data } = current;
     demoWeek = demoStatistics(data);
     const pending = data.orders.filter(order => order.date === demoDate && order.state === '待確認').length;
     const messages = data.messages.filter(message => message.state === '待處理').length;
@@ -376,6 +296,7 @@ function refreshDemo() {
     if (!managerPanel.hidden) renderChart();
     renderScenario(data);
     refreshSmartTaskCenter(data);
+    display = current;
     localStatus(dataStatus, '');
   } catch (error) {
     demoWeek = [];
@@ -389,10 +310,9 @@ function refreshDemo() {
     chartReadout.textContent = '';
     localStatus(dataStatus, demoError(error), true);
   }
-  if (!managerPanel.hidden) refreshAiMetadata();
   redrawOperations?.();
   sendServiceSnapshot();
-  window.dispatchEvent(new Event('hongmao-workbench-refresh'));
+  window.dispatchEvent(new CustomEvent('hongmao-workbench-refresh', { detail: display }));
 }
 
 window.addEventListener(demoEvent, refreshDemo);
@@ -428,35 +348,17 @@ managerPanel.addEventListener('click', event => {
   }
 });
 
-// These URL values choose a local exhibit profile and a fictional data seed.
+// Direct role links choose a fictional presentation, with no account flow.
 const demoOptions = new URLSearchParams(location.search);
 const requestedRole = demoOptions.getAll('experience');
 const requestedScenario = demoOptions.getAll('scenario');
 const validRole = requestedRole.length === 1 && Object.hasOwn(accounts, requestedRole[0]);
-if (requestedRole.length || requestedScenario.length) {
-  const singleScenario = requestedScenario.length === 1;
-  const sceneReady = !requestedScenario.length || (singleScenario &&
-    (validRole || !requestedRole.length) && enterScenarioRoute(requestedScenario[0], !requestedRole.length));
-  demoOptions.delete('experience');
-  // Keep only the scenario ID across in-page links and refresh. The visitor
-  // must select a role again after refresh; records remain in this tab.
-  if (!sceneReady) demoOptions.delete('scenario');
-  const landing = document.documentElement.dataset.workbench === 'spa' ? location.hash
-    : sceneReady && validRole && requestedRole[0] === 'manager' &&
-      location.hash === '#manager-partners' ? '#manager-partners' : '';
-  const remainingQuery = demoOptions.toString();
-  if (requestedRole.length || !sceneReady) {
-    history.replaceState(null, '', location.pathname + (remainingQuery ? '?' + remainingQuery : '') + landing);
-  }
-  if (sceneReady && validRole) {
-    startDemo(requestedRole[0], true);
-    if (landing && document.documentElement.dataset.workbench !== 'spa') {
-      const section = document.querySelector(landing);
-      section.tabIndex = -1;
-      section.focus();
-      section.scrollIntoView();
-    }
-  } else if (!sceneReady && scenarioLoginError.hidden) {
-    localStatus(scenarioLoginError, '沒有找到此展示情境，請返回展覽首頁重新選擇。', true);
-  }
+const role = validRole ? requestedRole[0] :
+  (!requestedRole.length && /^#manager-/.test(location.hash) ? 'manager' : 'staff');
+if (requestedScenario.length && (requestedScenario.length !== 1 ||
+    !enterScenarioRoute(requestedScenario[0], true) && !enterScenarioRoute(requestedScenario[0]))) {
+  demoOptions.delete('scenario');
+  history.replaceState(null, '', location.pathname + (demoOptions.size ? '?' + demoOptions : '') + '#scenarios');
+  localStatus(scenarioRouteStatus, '沒有找到可載入的展示情境，請從展覽專區重新選擇。', true);
 }
+selectWorkView(role);

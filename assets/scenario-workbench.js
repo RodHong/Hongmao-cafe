@@ -2,7 +2,7 @@
 
 const scenarioPanel = document.querySelector('#scenario-panel');
 const scenarioStatus = document.querySelector('#scenario-status');
-const scenarioLoginError = document.querySelector('#scenario-login-error');
+const scenarioRouteStatus = document.querySelector('#scenario-route-status');
 const scenarioReset = document.querySelector('#scenario-reset');
 
 const scenarioMetrics = {
@@ -21,10 +21,8 @@ function enterScenarioRoute(id, resume = false) {
   if (!Object.hasOwn(demoScenarios, id)) return false;
   try {
     demoStore.enterScenario(id, () => scenarioSeed(id), resume);
-    aiLastAnalysis = null;
     return true;
   } catch {
-    localStatus(scenarioLoginError, '無法讀取分頁情境。請返回展覽首頁重新開始。', true);
     return false;
   }
 }
@@ -53,8 +51,7 @@ function renderScenario(data) {
         if (!demoStore.scenario() || !account) return;
         if (managerView) {
           if (!account.canManage || managerPanel.hidden) return;
-          if (key === 'staff-work' && document.documentElement.dataset.workbench === 'spa') location.hash = 'staff-tasks';
-          else if (key === 'staff-work') showView('staff');
+          if (key === 'staff-work') document.querySelector('[data-view=staff]').click();
           else openModule(module);
         } else if (!staffPanel.hidden) {
           openModule(module);
@@ -62,13 +59,10 @@ function renderScenario(data) {
       });
       return button;
     }));
-    if (managerView) {
-      const analysis = element('a', '本機規則式營運分析 →', 'logout');
-      analysis.href = '#manager-analysis';
-      actions.append(analysis);
-    } else {
-      actions.append(element('small', '本機規則式營運分析由店長工作台提供。', 'muted'));
-    }
+    const analysis = element('button', '開啟 AI 助理', 'logout');
+    analysis.type = 'button';
+    analysis.dataset.openAssistant = managerView ? 'operations' : 'sop';
+    actions.append(analysis);
   }
 
   const metrics = document.querySelector('#scenario-metrics');

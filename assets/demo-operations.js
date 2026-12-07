@@ -69,7 +69,53 @@ function addRow(list, title, state, id, details) {
   return row;
 }
 
+function buildPersonalRecords(container, type, profile, status) {
+  const list = element('div', null, 'operation-list');
+  if (type === 'personalSalary') {
+    container.append(element('p', '依虛構班次及時薪估算的展示紀錄。', 'muted'), list);
+    return () => {
+      const data = demoStore.read();
+      const employee = record(data, 'employees', profile.id);
+      const shifts = data.shifts.filter(row => row.employeeId === profile.id);
+      list.replaceChildren(element('p', '展示時薪 ' + money(employee.rate)));
+      for (const row of shifts) {
+        const minutes = time => Number(time.slice(0, 2)) * 60 + Number(time.slice(3));
+        const hours = row.absent ? 0 : Math.max(0, minutes(row.end) - minutes(row.start)) / 60;
+        addRow(list, row.date + ' · ' + row.start + '–' + row.end, row.absent ? '缺勤' : '已排班',
+          row.id, [element('p', '展示班次估算 ' + money(employee.rate * hours))]);
+      }
+    };
+  }
+  const handover = type === 'handover';
+  const key = handover ? 'v3Handover' : 'v3Leave';
+  const fields = [
+    ...(handover ? [] : [inputField('休假日期', { name: 'date', type: 'date', required: true })]),
+    inputField(handover ? '交班事項' : '休假說明', { name: 'note', maxLength: 160, required: true })
+  ];
+  container.append(element('p', '紀錄只儲存於此瀏覽器。請使用虛構內容。', 'muted'),
+    actionForm(handover ? '新增交班紀錄' : '送出展示申請', fields, async values => {
+      const note = values.get('note').trim();
+      if (!note) throw new Error('請輸入說明。');
+      await demoStore.update(data => {
+        data[key] ??= [];
+        data[key].unshift({ id: crypto.randomUUID(), employee: profile.id,
+          date: handover ? demoDate : values.get('date'), note });
+      });
+    }, status, handover ? '交班紀錄已新增。' : '已送出本機展示申請。'), list);
+  return () => {
+    const rows = (demoStore.read()[key] ?? []).filter(row => row.employee === profile.id);
+    list.replaceChildren();
+    for (const row of rows) addRow(list, row.date, handover ? '已記錄' : '等待確認', row.id, [element('p', row.note)]);
+    if (!rows.length) list.append(element('p', '目前沒有紀錄。', 'muted'));
+  };
+}
+
 function buildOperations(container, type, session, status) {
+  if (['personalSalary', 'leave', 'handover'].includes(type)) {
+    const redraw = buildPersonalRecords(container, type, session, status);
+    redraw();
+    return redraw;
+  }
   const toolbar = element('div', null, 'operation-filters');
   const list = element('div', null, 'operation-list');
   container.replaceChildren(toolbar, list);

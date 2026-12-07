@@ -1,0 +1,20 @@
+.back-to-top {
+  position: fixed;
+  right: calc(16px + env(safe-area-inset-right, 0px));
+  bottom: calc(16px + env(safe-area-inset-bottom, 0px));
+  z-index: 20;
+  min-width: 48px;
+  min-height: 44px;
+  padding: 8px 12px;
+  border: 1px solid #fff;
+  border-radius: 999px;
+  background: #184637;
+  color: #fff;
+  box-shadow: 0 2px 8px #0003;
+  font: 700 .85rem system-ui, sans-serif;
+  cursor: pointer;
+}
+
+.back-to-top[hidden] { display: none; }
+.back-to-top:hover { background: #25624e; }
+.back-to-top:focus-visible { outline: 3px solid #b66b19; outline-offset: 3px; }

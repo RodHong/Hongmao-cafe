@@ -1,10 +1,10 @@
 <!doctype html>
-<html lang="zh-Hant">
+<html lang="zh-Hant" data-workbench="spa">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta http-equiv="Content-Security-Policy" content="connect-src 'none'; frame-src 'self' https://hongmao-ai-cockpit.pages.dev; form-action 'none'; object-src 'none'">
-  <title>烘貓咖啡｜員工平台</title>
+  <meta http-equiv="Content-Security-Policy" content="connect-src 'none'; frame-src 'self'; form-action 'none'; object-src 'none'">
+  <title>烘貓咖啡 V3｜企業營運工作台</title>
   <link rel="stylesheet" href="./assets/staff.css">
   <link rel="stylesheet" href="./assets/workbench.css">
   <link rel="stylesheet" href="./assets/smart-tasks.css">
@@ -15,40 +15,14 @@
   <script src="./assets/ai-snapshot.js" defer></script>
   <script src="./assets/ai-snapshot-contract.js" defer></script>
   <script src="./assets/ai-snapshot-handoff.js" defer></script>
-  <script src="./assets/ai-service.js" defer></script>
-  <script src="./assets/ai-ui.js" defer></script>
   <script src="./assets/scenario-workbench.js" defer></script>
   <script src="./assets/smart-tasks.js" defer></script>
   <script src="./assets/smart-task-center.js" defer></script>
   <script src="./assets/staff.js" defer></script>
-  <script src="./assets/ai-snapshot-channel.js" defer></script>
-  <script src="./assets/ai-snapshot-export.js" defer></script>
   <script src="./assets/workbench.js" defer></script>
+  <script type="module" src="./assets/v3-assistant.mjs"></script>
 </head>
 <body>
-  <main class="login" id="login">
-    <section class="login-brand" aria-label="烘貓咖啡品牌">
-      <div class="brand"><span class="brand-mark" aria-hidden="true">烘</span><span>烘貓咖啡<small>HONGMAO CAFÉ</small></span></div>
-      <p>門市營運<br>員工平台</p>
-      <div class="brand-rings" aria-hidden="true"></div>
-    </section>
-    <section class="login-body">
-      <span class="mode">展示模式</span>
-      <h1 id="login-title" tabindex="-1">員工登入</h1>
-      <p class="muted">選擇展示帳號，預覽對應的工作介面。展示資料為虛構，無需輸入帳密。</p>
-      <p id="scenario-login-error" class="data-status" role="status" hidden></p>
-      <form id="login-form">
-        <fieldset>
-          <legend>展示帳號</legend>
-          <label class="account-option"><input type="radio" name="role" value="staff" checked><span><strong>林店員</strong><small>店員 · 門市日常作業</small></span></label>
-          <label class="account-option"><input type="radio" name="role" value="manager"><span><strong>陳店長</strong><small>店長 · 管理中心與店員工作台</small></span></label>
-        </fieldset>
-        <button class="primary" type="submit">進入展示平台 <span aria-hidden="true">→</span></button>
-      </form>
-      <a class="ai-brief-link" href="./exhibition.html">返回展示首頁</a>
-    </section>
-  </main>
-
   <div class="workspace" id="workspace" hidden>
     <aside class="sidebar">
       <div class="brand"><span class="brand-mark" aria-hidden="true">烘</span><span>烘貓咖啡<small>門市營運平台</small></span></div>
@@ -60,7 +34,7 @@
         <a href="#staff-tools" data-nav="staff"><span aria-hidden="true">⊞</span>日常作業</a>
         <a href="#staff-partners" data-nav="staff" hidden><span aria-hidden="true">↗</span>組員系統</a>
         <a href="#manager-trend" data-nav="manager" hidden><span aria-hidden="true">↗</span>營運趨勢</a>
-        <a href="#manager-analysis" data-nav="manager" hidden><span aria-hidden="true">✧</span>AI 營運分析</a>
+        <a href="#manager-analysis" data-nav="manager" hidden><span aria-hidden="true">✧</span>本機營運建議</a>
         <a href="#manager-tools" data-nav="manager" hidden><span aria-hidden="true">⊞</span>管理功能</a>
         <a href="#manager-partners" data-nav="manager" hidden><span aria-hidden="true">↗</span>組員系統</a>
       </nav>
@@ -69,48 +43,70 @@
       <header class="topbar">
         <div class="top-controls">
           <span class="mode" id="workspace-mode">展示模式</span>
-          <details id="exhibition-role-picker" class="exhibition-role-picker" hidden>
-            <summary class="logout">切換體驗身分</summary>
-            <div><button class="logout" type="button" data-exhibition-role="staff">以店員身分體驗</button>
-              <button class="logout" type="button" data-exhibition-role="manager">以店長身分體驗</button></div>
-          </details>
-          <a class="exhibition-return logout" id="exhibition-return" href="./exhibition.html" hidden>返回展覽首頁</a>
-          <div class="switcher" id="switcher" role="group" aria-label="切換工作介面" hidden>
-            <button type="button" data-view="staff" aria-pressed="false">店員工作台</button>
-            <button type="button" data-view="manager" aria-pressed="false">店長管理中心</button>
+          <div class="switcher" id="switcher" role="group" aria-label="切換展示介面">
+            <button type="button" data-view="staff" aria-pressed="false">店員</button>
+            <button type="button" data-view="manager" aria-pressed="false">店長</button>
           </div>
+          <a class="exhibition-return logout" href="./exhibition.html">展覽首頁</a>
         </div>
         <div class="profile">
           <span class="avatar" id="avatar" aria-hidden="true"></span>
           <span><strong id="account-name"></strong><small id="account-role"></small></span>
-          <button class="logout" id="logout" type="button">登出</button>
         </div>
       </header>
       <main id="overview">
         <div class="page-heading">
-          <div><p class="eyebrow">門市營運 / 總覽</p><h1 id="view-title" tabindex="-1"></h1><p class="muted" id="view-description"></p></div>
+          <div><p class="eyebrow">HONGMAO CAFÉ · V3</p><h1 id="view-title" tabindex="-1"></h1><p class="muted" id="view-description"></p></div>
           <div class="smart-page-actions">
             <span class="date">12 月 4 日 · 展示日</span>
-            <a class="logout smart-jump" href="#smart-tasks">智慧任務 <span class="count" id="smart-open-count">0</span></a>
+            <span id="smart-open-count" hidden>0</span>
           </div>
         </div>
 
         <p class="muted local-data-note">虛構展示資料僅儲存在此瀏覽器，沒有跨裝置同步。</p>
         <p class="data-status" id="data-status" role="status" hidden></p>
+        <p id="scenario-route-status" class="data-status" role="status" hidden></p>
         <section id="workbench-home" class="panel workstation-home" aria-labelledby="workbench-title" hidden>
-          <div class="section-heading"><h2 id="workbench-title">今日營運摘要</h2><span class="tag">虛構展示資料</span></div>
+          <div class="section-heading"><h2 id="workbench-title">今日營運摘要</h2><small id="workbench-updated" class="muted"></small></div>
           <dl class="workbench-metrics">
-            <div id="workbench-revenue-row" hidden><dt>已取貨營收</dt><dd id="workbench-revenue">—</dd></div>
-            <div><dt>今日訂單</dt><dd id="workbench-orders">—</dd></div>
+            <div><dt>今日已取貨營收</dt><dd id="workbench-revenue">—</dd></div>
+            <div><dt>今日新增訂單（不含取消）</dt><dd id="workbench-orders">—</dd></div>
+            <div><dt>人力不足時段</dt><dd id="workbench-staffing">—</dd></div>
             <div><dt>庫存異常</dt><dd id="workbench-stock">—</dd></div>
-            <div><dt>未完成智慧任務</dt><dd id="workbench-tasks">—</dd></div>
+            <div><dt>待追蹤設備案件</dt><dd id="workbench-equipment">—</dd></div>
           </dl>
-          <div class="ai-actions">
-            <a class="logout" href="#staff-tools">日常作業</a>
-            <a class="logout" href="#smart-tasks">檢視智慧任務</a>
-            <a class="logout" href="#scenarios">企業情境體驗</a>
-            <button type="button" class="logout" data-workbench-dialog="reminders">預約提醒展示</button>
+        </section>
+        <section id="workbench-personal" class="panel workstation-home" aria-labelledby="workbench-personal-title">
+          <div class="section-heading"><h2 id="workbench-personal-title">今日工作摘要</h2></div>
+          <dl class="workbench-metrics">
+            <div><dt>今日班表</dt><dd id="v3-shift">—</dd></div>
+            <div><dt>當前班別</dt><dd id="v3-shift-type">—</dd></div>
+            <div><dt>個人工作狀態</dt><dd id="v3-shift-status">—</dd></div>
+            <div><dt>個人提醒</dt><dd id="v3-reminder">—</dd></div>
+          </dl>
+          <nav class="v3-personal-links" aria-label="個人工具">
+            <button class="logout" type="button" data-workbench-dialog="shift">我的班表</button>
+            <a class="logout" href="#leave">休假申請</a>
+            <a class="logout" href="#personal-pay">個人薪資明細</a>
+            <button class="logout" type="button" data-open-assistant="sop">AI SOP 小幫手</button>
+            <a class="logout" href="#handover">交班紀錄</a>
+          </nav>
+        </section>
+        <section id="workbench-task-summary" class="panel workstation-home" aria-labelledby="v3-task-title">
+          <div class="section-heading"><h2 id="v3-task-title">待處理事項</h2><a class="logout" href="#smart-tasks">查看全部任務</a></div>
+          <div class="v3-task-counts" id="v3-task-counts"></div>
+          <ul class="smart-task-list v3-task-preview" id="v3-task-preview"></ul>
+          <div id="v3-manager-decisions" hidden>
+            <h3>等待確認</h3>
+            <ul id="v3-pending-requests" class="v3-ai-records"></ul>
           </div>
+        </section>
+        <section id="workbench-ai-log" class="panel workstation-home" aria-labelledby="v3-ai-log-title">
+          <div class="section-heading"><h2 id="v3-ai-log-title">AI 工作紀錄</h2><button type="button" class="logout" data-open-assistant="operations">AI 營運問答</button></div>
+          <p id="v3-ai-record-state" class="muted">尚無 AI 分析紀錄。</p>
+          <ul id="v3-ai-records" class="v3-ai-records"></ul>
+          <button type="button" class="logout" data-snapshot-export="manager">下載營運資料</button>
+          <p class="data-status" data-snapshot-export-status role="status" hidden></p>
         </section>
         <section id="workbench-scenarios" class="panel workstation-home" aria-labelledby="workbench-scenarios-title" hidden>
           <div class="section-heading"><h2 id="workbench-scenarios-title">企業情境體驗</h2><button type="button" class="logout" id="workbench-free" hidden>返回自由體驗</button></div>
@@ -133,9 +129,9 @@
           <h3>營運差異</h3>
           <div class="scenario-metrics" id="scenario-metrics"></div>
           <button class="logout" id="scenario-reset" type="button">一鍵重置本情境</button>
-          <p class="muted" id="scenario-handoff-help">將目前營運資料交給 AI 駕駛艙。確認並採用資料後，再按「開始 AI 分析」。</p>
+          <p class="muted">可下載目前的虛構營運資料。</p>
           <div class="ai-actions">
-            <button class="logout" data-snapshot-send="scenario" type="button" aria-describedby="scenario-handoff-help">一鍵交接給 AI</button>
+            <button type="button" class="logout" data-open-assistant="operations">營運建議與問答</button>
             <button class="logout" data-snapshot-export="scenario" type="button">下載營運資料</button>
             <p class="data-status" data-snapshot-export-status role="status" hidden></p>
           </div>
@@ -175,7 +171,7 @@
             <div class="metrics manager-metrics" id="manager-kpis"></div>
           </section>
           <div class="manager-grid">
-            <section class="panel chart-panel" id="manager-trend" aria-labelledby="chart-title">
+            <section class="panel chart-panel" id="manager-trend-panel" aria-labelledby="chart-title">
               <div class="section-heading"><h2 id="chart-title">近七日營運趨勢</h2><span class="tag">11/28–12/04</span></div>
               <div class="switcher chart-switcher" role="group" aria-label="選擇分析指標">
                 <button type="button" data-series="revenue" aria-pressed="true">營收</button>
@@ -186,14 +182,14 @@
               <p class="chart-readout" id="chart-readout" role="status"></p>
             </section>
             <section class="panel brief-panel" id="manager-brief" aria-labelledby="brief-title">
-              <div class="section-heading"><h2 id="brief-title">AI 店長每日簡報</h2><span class="tag">固定示範</span></div>
+              <div class="section-heading"><h2 id="brief-title">營運簡報範例</h2><span class="tag">固定案例</span></div>
               <dl class="brief-list">
                 <div><dt>營運摘要</dt><dd>固定情境示例，營運表現可由儀表板查閱。</dd></div>
                 <div><dt>異常事項</dt><dd>固定情境中的待確認訂單，應優先核對取貨時段。</dd></div>
                 <div><dt>人力及庫存風險</dt><dd>舉例說明午間取貨集中及庫存不足的風險。</dd></div>
                 <div><dt>改善建議</dt><dd>先確認午間支援人力，再核對低存量品項。</dd></div>
               </dl>
-              <a class="ai-brief-link" href="#manager-analysis">開啟 AI 智慧營運分析 →</a>
+              <a class="ai-brief-link" href="#manager-analysis">開啟 AI 營運問答 →</a>
               <details class="legacy-brief">
                 <summary>查看 V1 固定簡報</summary>
                 <p class="legacy-brief-copy">☕ 今日營運摘要
@@ -208,59 +204,13 @@
 🟢 目前正常項目
 示範情境暫無到期未提醒的保養案件。
 
-💡 AI 店長行動建議
+💡 店長行動建議範例
 1. 指派急件負責人。
 2. 核對留言狀態。
 3. 補齊保養資料。</p>
               </details>
             </section>
           </div>
-          <section class="module-section ai-workspace" id="manager-analysis" aria-labelledby="ai-title">
-            <div class="section-heading manager-heading">
-              <h2 id="ai-title">AI 智慧營運分析</h2>
-              <span class="mode">測試模式</span>
-            </div>
-            <div class="panel ai-panel">
-              <p class="muted" id="ai-connection">AI 服務尚未連線。你仍可用目前的展示資料體驗本機規則式分析。</p>
-              <dl class="ai-metadata">
-                <div><dt>資料來源</dt><dd id="ai-source">本機展示資料</dd></div>
-                <div><dt>分析日期</dt><dd id="ai-date">—</dd></div>
-                <div><dt>來源更新時間</dt><dd id="ai-updated">—</dd></div>
-              </dl>
-              <details class="ai-sources">
-                <summary>來源狀態與缺少資料</summary>
-                <ul id="ai-sources"></ul>
-              </details>
-              <p class="muted" id="manager-handoff-help">將目前營運資料交給 AI 駕駛艙。確認並採用資料後，再按「開始 AI 分析」。</p>
-              <div class="ai-actions">
-                <button class="primary ai-run" id="ai-run" type="button">產生最新營運分析</button>
-                <button class="logout" data-snapshot-send="manager" type="button" aria-describedby="manager-handoff-help">一鍵交接給 AI</button>
-                <button class="logout" data-snapshot-export="manager" type="button">下載營運資料</button>
-                <p class="data-status" data-snapshot-export-status role="status" hidden></p>
-                <button class="logout" id="ai-retry" type="button" hidden>重新分析</button>
-              </div>
-              <p id="ai-status" class="data-status" role="status"></p>
-              <section id="ai-history" aria-labelledby="ai-history-title">
-                <h3 id="ai-history-title">最近一次成功測試</h3>
-                <p class="muted" id="ai-history-time">本機尚無分析紀錄。</p>
-                <div id="ai-results" class="ai-results"></div>
-              </section>
-            </div>
-            <section class="panel ai-panel ai-questions" aria-labelledby="ai-qa-title">
-              <div class="section-heading"><h3 id="ai-qa-title">AI 營運問答</h3><span class="tag">AI 示範模式</span></div>
-              <p class="muted">使用虛構展示資料。AI 只提供建議，營運操作仍須由人員執行。</p>
-              <div id="ai-prompts" class="ai-prompts"></div>
-              <form id="ai-question-form">
-                <label for="ai-question">自訂營運問題</label>
-                <textarea id="ai-question" required maxlength="300" rows="2" placeholder="例如：哪些品項需要先補貨？"></textarea>
-                <p class="muted">最多 300 字。請勿輸入姓名、聯絡資訊或其他個資。</p>
-                <button class="primary ai-run" id="ai-ask" type="submit">送出測試問題</button>
-              </form>
-              <p id="ai-question-status" class="data-status" role="status"></p>
-              <p id="ai-answer" class="ai-answer" hidden></p>
-              <p id="ai-answer-metrics" class="muted" hidden></p>
-            </section>
-          </section>
           <section class="module-section" id="manager-tools" aria-labelledby="manager-tools-title">
             <h2 id="manager-tools-title">管理功能</h2>
             <p class="muted">可管理本機展示資料與查看接入狀態。</p>
@@ -300,11 +250,11 @@
                 </select>
               </label>
             </div>
-            <p class="muted smart-rule-note" id="smart-analysis-note">優先級、異常原因和建議行動依固定規則產生。店長可另用 AI 營運分析核對原因、優先順序與改善策略。</p>
+            <p class="muted smart-rule-note" id="smart-analysis-note">任務優先級依目前展示資料判定。</p>
             <p id="smart-task-feedback" class="data-status" role="status" hidden></p>
             <ul id="smart-task-list" class="smart-task-list"></ul>
             <p id="smart-empty" class="muted" hidden>目前沒有符合篩選的任務。</p>
-            <a class="ai-brief-link" id="smart-to-ai" href="#manager-analysis" hidden>查看 AI 營運分析 →</a>
+            <button type="button" class="logout" data-open-assistant="operations">開啟 AI 助理</button>
           </div>
         </section>
       </main>
@@ -324,20 +274,22 @@
       <div class="integration-note"><strong>待整合</strong><span id="module-integration"></span><p class="data-status" id="operation-status" role="status" hidden></p></div>
     </div>
   </dialog>
-  <dialog class="workbench-drawer" id="workbench-drawer" aria-labelledby="workbench-drawer-title">
-    <div class="drawer-bar">
-      <h2 id="workbench-drawer-title">AI 智慧助理</h2>
-      <div class="ai-actions">
-        <a class="logout" href="https://hongmao-ai-cockpit.pages.dev/" target="_blank" rel="noopener noreferrer">獨立開啟駕駛艙</a>
-        <button class="logout" type="button" id="workbench-drawer-close" autofocus>關閉側欄</button>
-      </div>
-      <p class="muted">主持人可在駕駛艙登入或登出。若側欄無法開啟，可另開駕駛艙，再使用「載入營運資料」。</p>
-      <details class="drawer-alerts"><summary>重要異常 <span id="workbench-drawer-alert-count"></span></summary>
-        <ul id="workbench-drawer-alerts"></ul><button class="logout" type="button" id="workbench-drawer-tasks">查看智慧任務</button>
-      </details>
-      <p id="workbench-drawer-status" class="data-status" role="status" hidden></p>
+  <button class="v3-assistant-launch primary" id="v3-assistant-launch" type="button" aria-expanded="false" aria-controls="v3-assistant">AI 助理</button>
+  <aside id="v3-assistant" class="v3-assistant" aria-labelledby="v3-assistant-title" hidden>
+    <header>
+      <div><h2 id="v3-assistant-title">AI 助理</h2><p id="v3-assistant-context" class="muted"></p></div>
+      <button class="logout" id="v3-assistant-close" type="button">關閉</button>
+    </header>
+    <div class="v3-conversation" id="v3-conversation" role="log" aria-label="對話紀錄"></div>
+    <div class="v3-compose">
+      <p id="v3-ai-feedback" role="status" class="muted"></p>
+      <form id="v3-ai-form">
+        <label for="v3-ai-question">你的問題 <small>請勿輸入個人資料。</small></label>
+        <textarea id="v3-ai-question" maxlength="300" rows="2" required placeholder="輸入問題或接續追問"></textarea>
+        <div class="v3-ai-actions"><button type="submit" class="primary" id="v3-ai-send">送出</button>
+          <button type="button" class="logout" id="v3-ai-analyze">分析缺勤案例</button></div>
+      </form>
     </div>
-    <iframe id="workbench-cockpit" title="獨立 Gemini 駕駛艙" sandbox="allow-scripts allow-same-origin allow-forms" referrerpolicy="no-referrer"></iframe>
-  </dialog>
+  </aside>
 </body>
 </html>

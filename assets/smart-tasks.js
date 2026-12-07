@@ -62,13 +62,14 @@ function reconcileSmartTasks(data, now = new Date().toISOString()) {
   const previous = Array.isArray(data.smartTasks) ? data.smartTasks : [];
   let changed = false;
   const rows = previous.map(row => {
-    if (row.resolvedAt) return row;
+    if (row.resolvedAt || row.manual === true) return row;
     const alert = alerts.get(row.alert.key);
     alerts.delete(row.alert.key);
     if (!alert) {
       changed = true;
       return {
         ...row, status: 'completed', resolvedAt: now, updatedAt: now,
+        resolvedAutomatically: row.status !== 'completed',
         completedAt: row.completedAt ?? now
       };
     }
