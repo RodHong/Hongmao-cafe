@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'none'; form-action 'none'; frame-src 'none'; object-src 'none'; base-uri 'none'">
+  <title>預約提醒展示｜烘貓咖啡</title>
+  <link rel="stylesheet" href="./assets/staff.css">
+  <link rel="stylesheet" href="./assets/appointment-reminders.css">
+  <script type="module" src="./assets/appointment-reminders-ui.mjs"></script>
+</head>
+<body class="reminder-page">
+  <main class="reminder-shell">
+    <header class="reminder-hero">
+      <div class="reminder-brand">
+        <div class="brand"><span class="brand-mark" aria-hidden="true">烘</span>
+          <div>烘貓咖啡<small>企業成果展</small></div>
+        </div>
+        <div class="reminder-actions">
+          <span class="reminder-demo-label">本機展示 · 虛構收件者</span>
+          <a class="reminder-demo-label" href="./exhibition.html">返回展覽首頁</a>
+        </div>
+      </div>
+      <h1>預約提醒展示</h1>
+      <p>從預約確認到改期或取消，查看顧客透過 LINE 會收到的通知。</p>
+    </header>
+    <section class="reminder-overview panel" aria-labelledby="case-title">
+      <div>
+        <h2 id="case-title">設備保養</h2>
+        <p class="muted" id="case-id"></p>
+      </div>
+      <dl>
+        <div><dt>案件狀態</dt><dd id="appointment-status"></dd></div>
+        <div><dt>預約時間（台北）</dt><dd id="appointment-time"></dd></div>
+        <div><dt>展示時鐘（台北）</dt><dd id="demo-clock"></dd></div>
+      </dl>
+      <button id="reset-demo" class="logout" type="button">重置展示</button>
+    </section>
+    <div class="reminder-grid">
+      <section class="panel reminder-controls" aria-labelledby="controls-title">
+        <h2 id="controls-title">預約與通知</h2>
+        <fieldset>
+          <legend>此筆案件的通知同意</legend>
+          <label><input id="consent-line" type="checkbox">接收 LINE 確認、提醒、改期與取消通知</label>
+          <label><input id="consent-email" type="checkbox" disabled>同意 LINE 確定傳送失敗時，以 Email 備援</label>
+          <button id="withdraw" class="logout" type="button" disabled>關閉此案件通知</button>
+        </fieldset>
+        <fieldset>
+          <legend>預約操作</legend>
+          <div class="reminder-actions">
+            <button id="confirm" class="primary" type="button">確認預約</button>
+            <button id="reschedule" class="logout" type="button" disabled>改期兩天後</button>
+            <button id="cancel" class="logout" type="button" disabled>取消預約</button>
+          </div>
+        </fieldset>
+        <fieldset>
+          <legend>模擬排程與傳輸</legend>
+          <label for="line-mode">LINE 傳輸替身</label>
+          <select id="line-mode">
+            <option value="accepted">正常受理</option>
+            <option value="unavailable">確定傳送失敗</option>
+            <option value="retryable">暫時失敗，可重試</option>
+            <option value="unknown">結果不明</option>
+          </select>
+          <div class="reminder-actions">
+            <button id="go-24" class="logout" type="button" disabled>到預約前 24 小時</button>
+            <button id="go-1" class="logout" type="button" disabled>到預約前 1 小時</button>
+            <button id="advance" class="logout" type="button">推進 5 分鐘</button>
+            <button id="tick" class="logout" type="button">執行到期通知</button>
+          </div>
+        </fieldset>
+        <p id="demo-status" class="data-status" role="status"></p>
+      </section>
+      <section class="panel reminder-preview" aria-labelledby="preview-title">
+        <div class="reminder-preview-heading">
+          <h2 id="preview-title">LINE 訊息預覽</h2>
+          <span class="tag">本機替身</span>
+        </div>
+        <label for="template">預覽類型</label>
+        <select id="template">
+          <option value="confirmed">預約成立</option>
+          <option value="before24">預約前 24 小時</option>
+          <option value="before1">預約前 1 小時</option>
+          <option value="rescheduled">改期確認</option>
+          <option value="cancelled">取消確認</option>
+        </select>
+        <div class="reminder-chat" aria-label="LINE 對話預覽">
+          <p class="chat-contact"><span aria-hidden="true">烘</span>烘貓咖啡</p>
+          <p id="message-preview" class="chat-bubble"></p>
+        </div>
+        <p class="muted reminder-hint">收件者為展示測試對象。歷程僅在目前分頁保留。</p>
+      </section>
+    </div>
+    <section class="panel reminder-history" aria-labelledby="history-title">
+      <div class="reminder-preview-heading">
+        <h2 id="history-title">通知歷程</h2>
+        <span id="history-count" class="tag"></span>
+      </div>
+      <p id="history-empty" class="muted">確認預約後，這裡會顯示發送與排程紀錄。</p>
+      <ol id="history-list" aria-label="通知紀錄"></ol>
+      <details id="activity" hidden><summary>案件操作紀錄</summary><ol id="activity-list"></ol></details>
+    </section>
+  </main>
+</body>
+</html>
